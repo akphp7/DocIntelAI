@@ -1,19 +1,48 @@
 from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
-    model_config= SettingsConfigDict(
+    model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
-        
     )
 
+    # Supabase
     supabase_url: str
-    supabase_annon_key: str 
-    supabase_service_role_key: str 
+    supabase_anon_key: str
+    supabase_service_role_key: str
     database_url: str
 
-    openai_api_key:str 
-    openAI_model:str
-    
+    # Gemini (LLM + embeddings)
+    gemini_api_key: str
+    gemini_model: str = "gemini-2.0-flash"
+    gemini_embedding_model: str = "text-embedding-004"
+    gemini_embedding_dimensions: int = 768
+
+    # CORS — comma-separated string in .env, parsed into a list here
+    allowed_origins: str = "http://localhost:5173"
+
+    @computed_field
+    @property
+    def sqlalchemy_database_url(self) -> str:
+        """Normalize Supabase-style URLs for SQLAlchemy + psycopg v3.
+
+        Supabase gives postgresql:// but psycopg v3 needs postgresql+psycopg://.
+        Without this Alembic and any direct SQLAlchemy engine will fail.
+        """
+        url = self.database_url
+        if url.startswith("postgresql://"):
+            return url.replace("postgresql://", "postgresql+psycopg://", 1)
+        if url.startswith("postgres://"):
+            return url.replace("postgres://", "postgresql+psycopg://", 1)
+        return url
+
+    @computed_field
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",")]
+
+
+settings = Settings()
