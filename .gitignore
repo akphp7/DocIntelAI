@@ -35,6 +35,7 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+help.txt
 
 # Logs
 *.log
