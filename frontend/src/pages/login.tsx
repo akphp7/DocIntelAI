@@ -31,13 +31,13 @@ export function Login() {
             return
         }
 
-        navigate('/', { replace: true })
+        navigate('/chats', { replace: true })
     }
 
     return (
         <AuthLayout
             title="Sign in"
-            description="Use your email and password to access Document Copilot."
+            description="Use your email and password to access DocIntelAI."
         >
             <form className="space-y-4" onSubmit={handleSubmit}>
                 <div className="space-y-2">

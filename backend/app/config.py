@@ -17,9 +17,22 @@ class Settings(BaseSettings):
 
     # Gemini (LLM + embeddings)
     gemini_api_key: str
-    gemini_model: str = "gemini-2.0-flash"
-    gemini_embedding_model: str = "text-embedding-004"
+    gemini_model: str = "gemini-3.1-flash-lite"
+    gemini_embedding_model: str = "gemini-embedding-2"
     gemini_embedding_dimensions: int = 768
+
+    gemini_agent_request_limit: int = 20
+    gemini_agent_temperature: float = 0.0
+
+    retrieval_candidate_k: int = 50
+    retrieval_top_k: int = 10
+    retrieval_rrf_k: int = 60
+    retrieval_neighbor_radius: int = 1
+    retrieval_fts_config: str = "english"
+    retrieval_fts_keyword_model: str = "gemini-3.1-flash-lite"
+    retrieval_fts_keyword_min: int = 3
+    retrieval_fts_keyword_max: int = 5
+    retrieval_fts_keyword_fast_path_tokens: int = 5
 
     # CORS — comma-separated string in .env, parsed into a list here
     allowed_origins: str = "http://localhost:5173"

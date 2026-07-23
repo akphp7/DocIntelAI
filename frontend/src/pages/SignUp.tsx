@@ -46,7 +46,7 @@ export function SignUp() {
         }
 
         if (data.session) {
-            navigate('/', { replace: true })
+            navigate('/chats', { replace: true })
             return
         }
 
@@ -56,7 +56,7 @@ export function SignUp() {
     return (
         <AuthLayout
             title="Create account"
-            description="Sign up with your work email to use Document Copilot."
+            description="Sign up with your work email to use DocIntelAI."
         >
             <form className="space-y-4" onSubmit={handleSubmit}>
                 <div className="space-y-2">

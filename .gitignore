@@ -28,7 +28,14 @@ pnpm-debug.log*
 # Data / artifacts (downloaded corpus files are large, never check in)
 /data/downloads/*
 !/data/downloads/.gitkeep
+
+# Derived markdown from HTML filings — large, re-generatable
+/data/markdown/*
+!/data/markdown/.gitkeep
 *.parquet
+
+# Stray files
+frontend/src/pages/s
 
 # IDE / OS
 .vscode/
