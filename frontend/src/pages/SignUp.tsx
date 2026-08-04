@@ -68,7 +68,7 @@ export function SignUp() {
                         required
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
-                        placeholder="you@driftwood.com"
+                        placeholder="you@company.com"
                     />
                 </div>
 

@@ -52,13 +52,22 @@ export function useChatTransport(
         () =>
             new DefaultChatTransport({
                 api: `${env.apiBaseUrl}/chat/stream`,
-                headers: async () => {
+                headers: async (): Promise<Record<string, string>> => {
                     const token = await getAccessToken()
                     return token ? { Authorization: `Bearer ${token}` } : {}
                 },
-                prepareSendMessagesRequest: ({ messages }) => ({
-                    body: { threadId, messages },
-                }),
+                prepareSendMessagesRequest: ({ messages }) => {
+                    const sanitizedMessages = messages.map((msg) => {
+                        if (!msg.parts) return msg
+                        return {
+                            ...msg,
+                            parts: msg.parts.filter((part) => part.type !== 'data-status'),
+                        }
+                    })
+                    return {
+                        body: { threadId, messages: sanitizedMessages },
+                    }
+                },
                 fetch: async (input, init) => {
                     const response = await fetch(input, init)
 
