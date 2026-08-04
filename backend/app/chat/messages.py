@@ -60,6 +60,9 @@ def _parse_part(raw: dict[str, Any]) -> MessagePart:
         return TextPart.model_validate(raw)
     if part_type == "data-citation":
         return CitationPart.model_validate(raw)
+    if part_type == "data-status":
+        from app.schemas.chat import StatusPart
+        return StatusPart.model_validate(raw)
     raise ValueError(f"Unsupported message part type: {part_type!r}")
 
 

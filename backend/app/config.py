@@ -17,15 +17,16 @@ class Settings(BaseSettings):
 
     # Gemini (LLM + embeddings)
     gemini_api_key: str
+    gemini_grounding_model: str = "gemini-3.5-flash"
     gemini_model: str = "gemini-3.1-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-2"
     gemini_embedding_dimensions: int = 768
 
-    gemini_agent_request_limit: int = 20
+    gemini_agent_request_limit: int = 30
     gemini_agent_temperature: float = 0.0
 
-    retrieval_candidate_k: int = 50
-    retrieval_top_k: int = 10
+    retrieval_candidate_k: int = 30
+    retrieval_top_k: int = 5
     retrieval_rrf_k: int = 60
     retrieval_neighbor_radius: int = 1
     retrieval_fts_config: str = "english"

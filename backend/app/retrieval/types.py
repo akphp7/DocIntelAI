@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 MAX_PASSAGE_EXCERPT_CHARS = 800
-MAX_AGENT_OUTPUT_CHARS = 12_000
+MAX_AGENT_OUTPUT_CHARS = 8_000
 
 
 class SearchFilters(BaseModel):

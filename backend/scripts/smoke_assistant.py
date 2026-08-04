@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 import uuid
 
@@ -17,7 +18,7 @@ from app.assistant.progress import (
     reset_progress_clock,
 )
 from app.config import settings
-from app.grounding.validator import GroundingValidator
+from app.grounding.validator import GroundingValidator, prune_unreferenced_citations
 from app.retrieval.retriever import DocumentRetriever
 
 nest_asyncio.apply()
@@ -29,7 +30,7 @@ QUERIES = {
     "underspecified": "What is the best stock to buy right now?",
 }
 
-QUERY_KEY = "apple-mix"
+QUERY_KEY = "nvda-datacenter"
 
 
 def _print_progress(message: str) -> None:
@@ -57,8 +58,8 @@ def main() -> None:
     print(f"Model: {settings.gemini_model}", flush=True)
     print(f"Query ({QUERY_KEY}): {query}\n", flush=True)
 
-    answer = run_document_agent(query, deps)
-    validation = GroundingValidator().validate(answer, registry)
+    answer = prune_unreferenced_citations(run_document_agent(query, deps))
+    validation = asyncio.run(GroundingValidator().validate(answer, registry))
 
     report_progress(
         f"grounding validation ok={validation.ok} "

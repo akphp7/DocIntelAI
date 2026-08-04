@@ -37,7 +37,7 @@ def get_document_agent() -> Agent[DocumentAgentDeps, GroundedAnswer]:
             deps_type=DocumentAgentDeps,
             output_type=GroundedAnswer,
             instructions=INSTRUCTIONS,
-            tools=[search_filings, read_chunks, read_chunk, read_surrounding_chunks],
+            tools=[search_filings],
         )
     return _document_agent
 

@@ -109,8 +109,14 @@ class FtsKeywordExtraction(BaseModel):
     )
 
 
+_client_instance: genai.Client | None = None
+
+
 def _client() -> genai.Client:
-    return genai.Client(api_key=settings.gemini_api_key)
+    global _client_instance
+    if _client_instance is None:
+        _client_instance = genai.Client(api_key=settings.gemini_api_key)
+    return _client_instance
 
 
 def _token_count(query: str) -> int:

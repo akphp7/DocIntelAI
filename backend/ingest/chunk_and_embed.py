@@ -99,7 +99,8 @@ def ingest_document(
     print(f"  Embedding {len(texts)} chunk(s) (batch_size={EMBED_BATCH_SIZE})...")
     vectors = embed_texts(texts)
 
-    for record, embedding in zip(records, vectors, strict=True):
+    BATCH_COMMIT_SIZE = 30
+    for idx, (record, embedding) in enumerate(zip(records, vectors, strict=True)):
         session.add(
             DocumentChunk(
                 document_id=document.id,
@@ -112,6 +113,8 @@ def ingest_document(
                 chunk_metadata=record.chunk_metadata,
             )
         )
+        if (idx + 1) % BATCH_COMMIT_SIZE == 0:
+            session.commit()
 
     session.commit()
     print(f"  Wrote {len(records)} chunk(s) for {document.accession_number}")

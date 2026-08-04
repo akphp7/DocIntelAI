@@ -17,13 +17,13 @@ class TextPart(BaseModel):
 class CitationPayload(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    citation_index: int = Field(serialization_alias="citationIndex")
-    chunk_id: uuid.UUID = Field(serialization_alias="chunkId")
+    citation_index: int = Field(alias="citationIndex")
+    chunk_id: uuid.UUID = Field(alias="chunkId")
     excerpt: str
     ticker: str
-    company_name: str | None = Field(default=None, serialization_alias="companyName")
+    company_name: str | None = Field(default=None, alias="companyName")
     form: str
-    filing_date: date = Field(serialization_alias="filingDate")
+    filing_date: date = Field(alias="filingDate")
     page: str | None = None
     section: str | None = None
 
@@ -32,6 +32,30 @@ class CitationPart(BaseModel):
     type: Literal["data-citation"] = "data-citation"
     id: str | None = None
     data: CitationPayload
+
+
+class CitationContextChunk(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    chunk_id: uuid.UUID = Field(alias="chunkId")
+    chunk_index: int = Field(alias="chunkIndex")
+    role: Literal["previous", "anchor", "next"]
+    text: str
+    page: str | None = None
+    section: str | None = None
+
+
+class CitationContextResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    anchor_chunk_id: uuid.UUID = Field(alias="anchorChunkId")
+    document_id: uuid.UUID = Field(alias="documentId")
+    ticker: str
+    company_name: str | None = Field(default=None, alias="companyName")
+    form: str
+    filing_date: date = Field(alias="filingDate")
+    source_url: str = Field(alias="sourceUrl")
+    chunks: list[CitationContextChunk]
 
 
 class StatusPayload(BaseModel):
@@ -44,7 +68,7 @@ class StatusPart(BaseModel):
     data: StatusPayload
 
 
-MessagePart = Annotated[TextPart | CitationPart, Field(discriminator="type")]
+MessagePart = Annotated[TextPart | CitationPart | StatusPart, Field(discriminator="type")]
 
 
 class UIMessage(BaseModel):

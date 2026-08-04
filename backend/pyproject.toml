@@ -36,12 +36,14 @@ exclude-newer-package = { pydantic-ai = "2026-08-01" }
 dev = [
     "ipykernel==7.2.0",
     "pytest==9.0.3",
+    "pytest-asyncio==1.4.0",
     "ruff==0.15.15",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+asyncio_mode = "auto"
 markers = [
     "integration: tests that require live Supabase and Gemini credentials",
 ]

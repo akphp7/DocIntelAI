@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import traceback
 import uuid
 from collections.abc import AsyncIterator
 
@@ -18,7 +20,7 @@ from app.chat.streaming import (
     stream_error,
     stream_status,
 )
-from app.grounding.validator import GroundingValidator
+from app.grounding.validator import GroundingValidator, prune_unreferenced_citations, fix_uuid_citations, reindex_citations
 from app.retrieval.retriever import DocumentRetriever
 from app.schemas.chat import UIMessage
 
@@ -87,14 +89,21 @@ async def run_turn(
             yield event
         return
 
+    # Prune stale citations and kick off grounding validation concurrently
+    # while we emit the "Verifying…" status — saves one serial API roundtrip.
+    grounded = fix_uuid_citations(grounded)
+    grounded = reindex_citations(grounded)
+    grounded = prune_unreferenced_citations(grounded)
+    validation_task = asyncio.create_task(
+        GroundingValidator().validate(grounded, registry)
+    )
+
     async for event in stream_status("verifying", "Verifying citations…"):
         yield event
 
-    validation = GroundingValidator().validate(grounded, registry)
-
-    if validation.ok:
-        async for event in stream_status("streaming", "Preparing answer…"):
-            yield event
+    validation = await validation_task
+    if not validation.ok:
+        print(f"[VALIDATION FAILED] {validation.error}", flush=True)
 
     async for event in stream_grounded_turn_and_persist(
         client=client,
