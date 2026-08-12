@@ -1,111 +1,168 @@
 # DocIntelAI
 
-> Ask plain-English questions about SEC 10-K filings. Get answers with inline citations traced back to the exact passage in the source document — no hallucinations, no outside knowledge.
+> An AI research assistant for SEC filings. Ask plain-English questions, get answers with inline citations traced back to the exact passage in the source document.
 
-![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?logo=fastapi)
-![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react)
-![Supabase](https://img.shields.io/badge/Database-Supabase-3ECF8E?logo=supabase)
-![Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?logo=google)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ECF8E?logo=supabase&logoColor=white)
+![Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?logo=google&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-5%20passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
 
-## What is this?
+## The Problem
 
-Financial analysts spend hours just *reading* SEC filings before producing any original analysis. DocIntelAI eliminates that intake work.
+Financial analysts spend half their week just *reading* 10-K filings before they can produce any original insight. DocIntelAI eliminates that intake work.
 
-- Ask any question about **GOOGL, AMZN, AAPL, MSFT, NVDA** 10-K filings (2021–2025)
-- Get **grounded answers with numbered citations** pointing to exact passages in the filing
-- Answers are **fail-closed** — the system blocks responses if claims cannot be verified against the retrieved source text
-
----
-
-## Architecture
-
-```
-User question
-     │
-     ▼
-┌──────────────────────────────────────────┐
-│  FastAPI Backend                         │
-│                                          │
-│  1. Keyword Extraction (Gemini Flash)    │
-│  2. Hybrid Search                        │
-│     ├── pgvector ANN (cosine, 768-dim)   │
-│     └── Postgres FTS (tsvector / GIN)   │
-│  3. Reciprocal Rank Fusion (RRF)         │
-│  4. Neighbor Chunk Hydration             │
-│  5. PydanticAI Agent — Answer Synthesis  │
-│  6. Grounding Validator (Gemini Judge)   │
-│  7. SSE Stream → React Frontend          │
-└──────────────────────────────────────────┘
-```
+- Ask questions about **GOOGL, AMZN, AAPL, MSFT, NVDA** 10-K filings (2021–2025) in plain English
+- Get answers with **numbered inline citations** pointing to the exact passage in the source document
+- Every answer is **fail-closed** — the system blocks responses it cannot verify against retrieved source text
 
 ---
 
-## Measured Performance
+## High-Level Architecture
 
-> Benchmarked using `scripts/benchmark.py` — 10 representative financial queries (free Gemini tier).
+Two paths: the **live chat path** that serves users, and the **ingestion path** that prepares SEC filings for retrieval.
 
-| Stage | p50 | p95 |
-|---|---|---|
-| Keyword extraction | 1.38s | 2.42s |
-| Query embedding | 0.78s | 1.17s |
-| Hybrid retrieval (FTS + semantic + RRF) | 8.36s* | 12.95s* |
-| Agent reasoning | 28.58s | 36.83s |
-| Grounding validation | 4.72s | 13.12s |
-| **Full turn (end-to-end)** | **44.6s** | **52.5s** |
+```mermaid
+flowchart LR
+    user[Analyst] --> browser[Browser\nReact chat app]
 
-**Answered: 10/10 (100%). Citation validation passed: 4/10 (40%).**
+    subgraph backend_svc[Backend Service\nFastAPI + PydanticAI]
+        auth_verify[JWT Verify]
+        retrieval[Hybrid Retrieval\npgvector + FTS + RRF]
+        agent[PydanticAI Agent\nAnswer Synthesis]
+        validator[Grounding Validator\nfail-closed]
+        rate_limit[Rate Limiter\n5 req / 60s per user]
+        stream[SSE Stream]
+    end
 
-> \* On unconstrained network (mobile data, no VPN) retrieval drops to **p50 ~1.1s** — the delta reflects campus firewall routing overhead through Cloudflare WARP. The 40% validation pass rate reflects the deliberately strict fail-closed grounding system, not answer accuracy.
+    subgraph supabase[Supabase]
+        auth[Auth\nJWT session]
+        db[(Postgres\nchunks + embeddings\nchats + citations)]
+    end
+
+    gemini[Google Gemini\nLLM + embeddings]
+    corpus[SEC filing corpus\nGOOGL AMZN AAPL MSFT NVDA]
+    ingestion[Ingestion pipeline\ndownload, parse, chunk, embed]
+
+    browser -->|sign in| auth
+    auth -->|JWT session| browser
+    browser -->|chat request + JWT| rate_limit
+    rate_limit --> auth_verify
+    auth_verify --> retrieval
+    retrieval -->|pgvector ANN\nFTS tsvector| db
+    retrieval --> agent
+    agent -->|generate answer| gemini
+    agent --> validator
+    validator --> stream
+    stream -->|stream answer + citations| browser
+
+    corpus --> ingestion
+    ingestion -->|batch embed| gemini
+    ingestion -->|store chunks + vectors| db
+```
+
+---
+
+## Chat Turn — Internal Pipeline
+
+What happens inside the backend on each user message:
+
+```mermaid
+flowchart LR
+    Q([User Question]) --> KW
+
+    subgraph pipeline[FastAPI Turn Pipeline]
+        direction LR
+        KW["Keyword Extraction\n──────────────\ngemini-3.1-flash-lite\nextracts ticker, year,\nFTS keywords"] --> HS
+        HS["Hybrid Search\n──────────────\npgvector HNSW\n+ Postgres tsvector\ncandidates"] --> RRF
+        RRF["RRF Fusion\n──────────────\nReciprocal Rank Fusion\nmerges semantic + lexical\ntop-k chunk IDs"] --> NH
+        NH["Neighbor Hydration\n──────────────\nfetch anchor chunks\n+ adjacent neighbors\nsingle bulk query"] --> AG
+        AG["PydanticAI Agent\n──────────────\ngemini-3.1-flash-lite\ngrounded synthesis\ncitations enforced"] --> AC
+        AC["Citation Auto-Correction\n──────────────\nUUID markers → [1][2][3]\nre-index + deduplicate\nbefore validation"] --> GV
+        GV["Grounding Validator\n──────────────\ngemini-3.5-flash judge\nverifies each claim\nagainst raw chunk text"] --> SS
+        SS["SSE Stream\n──────────────\nstream text deltas\n+ citation events\npersist turn to DB"]
+    end
+
+    SS --> UI([React Frontend\nStreaming + Inline Citations])
+```
+
+---
+
+## Architectural Goals
+
+- **Trust first.** Every factual claim must be citable. The system fails clearly when the corpus does not support an answer.
+- **Thin browser.** The React SPA renders chat state and streams responses. It never holds service-role credentials or calls the LLM directly.
+- **Authoritative backend.** Retrieval, grounding, citation checks, rate limiting, and database writes happen exclusively in FastAPI.
+- **Typed LLM boundary.** PydanticAI agents have explicit dependency injection, typed output schemas, and tool boundaries — keeping the LLM path testable.
+- **Hybrid retrieval.** `pgvector` for semantic similarity + Postgres full-text search for keyword precision, fused with Reciprocal Rank Fusion.
 
 ---
 
 ## Key Engineering Work
 
-### 1. Hybrid FTS + Semantic Search with RRF Fusion
-Financial documents require both keyword precision (exact tickers, years, dollar amounts) and semantic understanding (matching "climate risk" with "environmental regulatory costs"). The retriever runs both searches sequentially on a single DB session and fuses results using Reciprocal Rank Fusion.
+### Sequential DB Session — 92% Retrieval Latency Reduction
 
-### 2. Sequential DB Session Reuse — 92% Latency Reduction
-**Problem:** The original implementation parallelised FTS and semantic search using a `ThreadPoolExecutor`, each thread spawning a new DB connection. Under Supabase's connection pooler (Supavisor), this caused pool exhaustion, with DB query times up to 14.0 seconds.
+The original hybrid search used `ThreadPoolExecutor` with each thread opening a new DB connection. Supabase's Supavisor pooler exhausted under this pattern, causing query times up to **14.0s**.
 
-**Fix:** Restructured to run both searches sequentially on a single reused SQLAlchemy session.
+Restructuring to sequential execution on a **single reused SQLAlchemy session** dropped retrieval from **14.0s → 1.1s** (92% reduction, zero pool overhead).
 
-**Result:** DB retrieval latency dropped from **14.0s → 1.1s** (92% reduction).
+### IPv6 Socket Patch — Eliminating 170-Second DNS Hangs
 
-### 3. IPv6 Socket Patch — Eliminating 170-Second DNS Hangs
-Campus firewalls advertise IPv6 DNS records but drop IPv6 traffic, causing `httpx` connections to Supabase to hang for up to 170 seconds before IPv4 fallback. Applied a targeted monkey-patch on `socket.getaddrinfo` at application startup to force AF_INET, eliminating the hang entirely.
+Campus firewalls advertise IPv6 DNS records but silently drop IPv6 packets. Python's `httpx` hung up to 170s before IPv4 fallback on every cold Supabase connection. A targeted `socket.getaddrinfo` monkey-patch at app startup forces `AF_INET`, eliminating the hang entirely.
 
-### 4. Per-User Sliding-Window Rate Limiter
-Implemented in `app/middleware/rate_limit.py` — 5 requests per 60-second sliding window per authenticated user, using `asyncio.Lock` and a monotonic timestamp `deque`. Timestamps older than the window are evicted in O(1) amortised time. Returns HTTP 429 with `Retry-After` header before the expensive LLM turn begins.
+### Per-User Sliding-Window Rate Limiter
 
-Validated with 5 unit tests using mocked `time.monotonic()` — full suite runs in under 15 seconds with zero real API calls.
+`app/middleware/rate_limit.py` — 5 requests per 60-second window per authenticated user. Uses `asyncio.Lock` + `collections.deque` of monotonic timestamps. Timestamps older than the window are evicted O(1) amortised. Returns HTTP 429 with `Retry-After` before the LLM turn begins.
 
-*Cross-project note: This is the same backpressure pattern applied in a [concurrent C proxy server](https://github.com/akphp7/MultiThreadedProxyServerClient) — a semaphore caps concurrent cache-fill threads there; asyncio primitives cap requests per user here.*
+Validated with 5 unit tests using mocked `time.monotonic()` — zero real API calls.
 
-### 5. Fail-Closed Grounding Validator
-After the agent produces an answer, a separate judge LLM (`gemini-3.5-flash`) receives the raw source chunk text and each cited claim, and verifies literal support. If any claim is unverifiable, the turn is **blocked** and marked "unverified" on the frontend — the user sees the answer but knows it failed citation check. The agent cannot fabricate external knowledge.
+### Fail-Closed Grounding Validator
 
-### 6. Citation Auto-Correction Pipeline
-`gemini-3.1-flash-lite` frequently wrote raw UUID chunk IDs (e.g. `[dcaab718...]`) instead of sequential citation integers. Post-processing layer automatically translates UUID markers back to 1-based sequential integers and re-indexes citations to be contiguous before the grounding validation step.
+After synthesis, a separate judge LLM (`gemini-3.5-flash`) verifies each cited claim against the raw chunk text. If any claim fails, the turn is **blocked** and flagged "unverified" on the frontend. The agent is architecturally prevented from fabricating external knowledge.
+
+### Citation Auto-Correction Pipeline
+
+`gemini-3.1-flash-lite` frequently writes raw UUID chunk IDs instead of sequential citation integers. A post-processing layer automatically translates UUID markers to 1-based sequential indexes and re-indexes citations before the grounding validation step.
 
 ---
 
-## Tech Stack
+## Benchmark Results
 
-| Layer | Tool |
+> Measured with `scripts/benchmark.py` — 10 representative financial queries, free Gemini tier, campus network with WARP VPN.
+
+| Stage | p50 | p95 | mean |
+|---|---|---|---|
+| Keyword extraction | 1.38s | 2.42s | 1.53s |
+| Query embedding | 0.78s | 1.17s | 0.87s |
+| Hybrid retrieval | 8.36s* | 12.95s | 8.49s |
+| Agent reasoning | 28.58s | 36.83s | 25.47s |
+| Grounding validation | 4.72s | 13.12s | 5.76s |
+| **Full turn end-to-end** | **44.6s** | **52.5s** | **42.1s** |
+
+**Answered: 10/10 (100%). Citation validation passed: 4/10 (40%).**
+
+> *On unconstrained mobile network (no VPN) retrieval drops to **~1.1s p50**. The delta reflects campus firewall overhead through Cloudflare WARP. The 40% validation rate reflects the deliberately strict fail-closed grounding system — `gemini-3.1-flash-lite` paraphrases retrieved text, causing the strict byte-level judge to reject citations even when factually correct. The right fix is a paid-tier model with stronger instruction following.
+
+---
+
+## Stack
+
+| Layer | Choice |
 |---|---|
-| Backend | Python 3.12 + FastAPI |
+| Backend | Python 3.12 + FastAPI + Uvicorn |
 | LLM orchestration | PydanticAI (typed agentic pipeline) |
-| LLM + Embeddings | Google Gemini (`gemini-3.1-flash-lite` + `gemini-embedding-2`) |
+| Agent model | `gemini-3.1-flash-lite` (grounded synthesis) |
 | Grounding judge | `gemini-3.5-flash` (isolated citation validation) |
-| Vector search | pgvector (768-dim cosine similarity, HNSW index) |
-| Keyword search | Postgres full-text search (`tsvector` / GIN index) |
-| Hybrid ranking | Reciprocal Rank Fusion (Python) |
-| Rate limiting | Sliding-window per-user token bucket (asyncio) |
-| Database | Supabase Postgres (Supavisor connection pooler) |
+| Embeddings | `gemini-embedding-2` (768-dim) |
+| Vector search | pgvector HNSW (cosine similarity) |
+| Keyword search | Postgres `tsvector` / GIN index |
+| Hybrid ranking | Reciprocal Rank Fusion (Python, no extra dep) |
+| Rate limiting | Sliding-window token bucket (`asyncio.Lock` + `deque`) |
+| Database | Supabase Postgres + Supavisor connection pooler |
 | Auth | Supabase Auth (JWT) |
 | ORM + Migrations | SQLAlchemy 2.0 + Alembic |
 | Frontend | Vite + React + TypeScript |
@@ -114,40 +171,67 @@ After the agent produces an answer, a separate judge LLM (`gemini-3.5-flash`) re
 
 ---
 
-## Repository Structure
+## Data Model
 
-```
+| Table | Purpose |
+|---|---|
+| `profiles` | One row per authenticated user, keyed by Supabase `auth.users.id` |
+| `chat_threads` | Thread metadata, owner, title, timestamps |
+| `chat_messages` | User and assistant messages in order |
+| `message_citations` | Normalized citation records linked to assistant messages |
+| `source_documents` | Filing metadata + normalized Markdown content |
+| `document_chunks` | Chunk text, 768-dim embedding, `tsvector`, page, section, ticker metadata |
+
+---
+
+## Repo Layout
+
+```text
 docintel/
+├── README.md
+├── data/
+│   └── download.py                  # SEC EDGAR downloader (EDGAR API)
 ├── backend/
 │   ├── app/
-│   │   ├── __init__.py          # IPv4 socket patch (applied at startup)
-│   │   ├── api/                 # HTTP route handlers
-│   │   │   └── chat.py          # /chat/stream with rate limiting
-│   │   ├── assistant/           # PydanticAI agent + system prompt
-│   │   ├── chat/                # Turn orchestration + SSE streaming
-│   │   ├── grounding/           # Fail-closed citation validator
+│   │   ├── __init__.py              # IPv4 socket patch applied at startup
+│   │   ├── main.py                  # FastAPI app + CORS + routers
+│   │   ├── config.py                # All env vars via pydantic-settings
+│   │   ├── api/
+│   │   │   └── chat.py              # /chat/stream with rate limiting
+│   │   ├── assistant/
+│   │   │   ├── agent.py             # PydanticAI agent definition
+│   │   │   ├── deps.py              # Runtime dependency dataclass
+│   │   │   ├── outputs.py           # GroundedAnswer + Citation types
+│   │   │   └── instructions.md      # System prompt + product contract
+│   │   ├── chat/
+│   │   │   ├── orchestrator.py      # Coordinates one turn end-to-end
+│   │   │   ├── messages.py          # AI SDK message conversion
+│   │   │   └── streaming.py         # SSE event emitters
+│   │   ├── grounding/
+│   │   │   └── validator.py         # Fail-closed citation validator
 │   │   ├── middleware/
-│   │   │   └── rate_limit.py    # Sliding-window rate limiter
+│   │   │   └── rate_limit.py        # Sliding-window rate limiter
 │   │   ├── retrieval/
-│   │   │   ├── retriever.py     # Hybrid FTS + semantic + RRF
-│   │   │   ├── queries.py       # pgvector + tsvector SQL
-│   │   │   └── fusion.py        # Reciprocal Rank Fusion
-│   │   └── database/            # SQLAlchemy models + session
+│   │   │   ├── retriever.py         # Hybrid FTS + semantic + RRF
+│   │   │   ├── queries.py           # pgvector + tsvector SQL
+│   │   │   └── fusion.py            # Reciprocal Rank Fusion
+│   │   └── database/
+│   │       ├── models.py            # SQLAlchemy table models
+│   │       ├── chats.py             # Thread + message persistence
+│   │       └── documents.py         # Chunk + embedding queries
 │   ├── ingest/
-│   │   ├── chunk_and_embed.py   # Chunker + Gemini batch embedding
-│   │   └── embeddings.py        # Retry logic with exponential backoff
+│   │   ├── chunk_and_embed.py       # Chunker + Gemini batch embedding
+│   │   └── embeddings.py            # Retry + exponential backoff
 │   ├── scripts/
-│   │   └── benchmark.py         # End-to-end latency benchmark (p50/p95)
+│   │   └── benchmark.py             # End-to-end latency benchmark
 │   └── tests/
 │       └── middleware/
-│           └── test_rate_limit.py  # 5 unit tests (mocked time)
-├── frontend/
-│   └── src/
-│       ├── components/chat/     # Chat UI, citations, status pipeline
-│       ├── hooks/               # useSession, useThreads, useChatTransport
-│       └── pages/               # Login, SignUp, Chat
-└── data/
-    └── download.py              # SEC EDGAR downloader (AAPL, MSFT, NVDA, AMZN, GOOGL)
+│           └── test_rate_limit.py   # 5 unit tests (mocked time)
+└── frontend/
+    └── src/
+        ├── components/chat/         # Chat UI, citations, pipeline status
+        ├── hooks/                   # useSession, useThreads, useChatTransport
+        └── pages/                   # Login, SignUp, Chat
 ```
 
 ---
@@ -169,17 +253,15 @@ cd DocIntelAI
 ```
 
 ```bash
-# Backend
 cd backend
-cp .env.example .env   # fill in GEMINI_API_KEY, SUPABASE_*, DATABASE_URL
+cp .env.example .env      # fill in GEMINI_API_KEY, SUPABASE_*, DATABASE_URL
 uv sync
 uv run alembic upgrade head
 ```
 
 ```bash
-# Frontend
 cd frontend
-cp .env.example .env   # fill in VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
+cp .env.example .env      # fill in VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY
 pnpm install
 ```
 
@@ -191,42 +273,71 @@ uv run python -m ingest.load_source_documents
 uv run python -m ingest.chunk_and_embed --all
 ```
 
-This downloads, chunks, and embeds all 25 filings (~5 years × 5 companies) into Supabase.
-
 ### 3. Run
 
 ```bash
-# Terminal 1 — backend
+# Terminal 1
 cd backend && uv run uvicorn app.main:app --reload
 
-# Terminal 2 — frontend
+# Terminal 2
 cd frontend && pnpm dev
 ```
 
-Open `http://localhost:5173`, sign up, and start asking questions.
+Open `http://localhost:5173`, sign up, and start asking.
 
-### 4. Run the benchmark
+### 4. Benchmark
 
 ```bash
-cd backend
-uv run python scripts/benchmark.py
+cd backend && uv run python scripts/benchmark.py
 ```
 
-### 5. Run unit tests
+### 5. Unit tests
 
 ```bash
-cd backend
-uv run pytest tests/middleware/test_rate_limit.py -v
+cd backend && uv run pytest tests/middleware/ -v
+```
+
+---
+
+## Environment Variables
+
+**`backend/.env.example`**
+
+```
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+DATABASE_URL=postgresql://...pooler.supabase.com:5432/postgres
+GEMINI_API_KEY=
+```
+
+**`frontend/.env.example`**
+
+```
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=
+VITE_API_BASE_URL=http://localhost:8000
 ```
 
 ---
 
 ## Sample Questions
 
-- *"What were Google's total segment revenues and operating income in fiscal year 2024?"*
-- *"How did Amazon describe AWS growth drivers and revenue in its 2024 10-K?"*
-- *"What antitrust legal proceedings does Alphabet mention in its 2024 annual report?"*
-- *"How do major tech companies describe AI as a business risk factor?"*
+- *"What were Google's total revenues and operating income by segment in fiscal 2024?"*
+- *"How did Amazon describe AWS growth drivers in its 2024 10-K?"*
+- *"What antitrust proceedings does Alphabet disclose in its 2024 annual report?"*
+- *"How do major tech companies characterise AI as a business risk?"*
+- *"What was Apple's R&D spend trend from 2022 to 2024?"*
+
+---
+
+## Non-Goals
+
+- No Next.js, SSR, or server components
+- No direct LLM calls from the browser
+- No separate managed vector database outside Supabase
+- No multi-tenant architecture
+- No real-time market data or stock recommendations
 
 ---
 
