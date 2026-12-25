@@ -52,6 +52,8 @@ class ValidationResult:
     error: str | None = None
     # True when the judge could not run (quota, network), so the answer was never checked.
     unavailable: bool = False
+    # Citations the judge rejected. Empty for every other kind of failure.
+    unsupported: frozenset[int] = frozenset()
 
 
 class CitationGroundingCase(BaseModel):
@@ -236,6 +238,42 @@ def repair_excerpts(answer: GroundedAnswer, registry: TurnRegistry) -> GroundedA
     return answer.model_copy(update={"citations": citations})
 
 
+PARTIAL_NOTE = (
+    "*I left out part of this answer because I couldn't confirm it in the filings.*"
+)
+
+
+def keep_confirmed_part(
+    answer: GroundedAnswer, unsupported: frozenset[int]
+) -> GroundedAnswer | None:
+    """Remove every line that rests on a rejected citation. None if nothing solid is left.
+
+    Lines with numbers but no citation go too, since they may repeat a rejected figure.
+    """
+    kept: list[str] = []
+    for line in answer.answer.splitlines():
+        markers = _citation_markers(line)
+        if markers & unsupported:
+            continue
+        if not markers and re.search(r"\d", line):
+            continue
+        kept.append(line)
+    text = "\n".join(kept).strip()
+    if not _citation_markers(text):
+        return None
+    trimmed = answer.model_copy(update={"answer": text})
+    trimmed = reindex_citations(trimmed)
+    return trimmed.model_copy(update={"answer": f"{trimmed.answer}\n\n{PARTIAL_NOTE}"})
+
+
+def tidy_insufficient(answer: GroundedAnswer) -> GroundedAnswer:
+    """An "I can't find it" reply carries no citations, even if the model added some."""
+    if not answer.insufficient_evidence:
+        return answer
+    text = re.sub(r"\s*\[\d+\]", "", answer.answer)
+    return answer.model_copy(update={"answer": text, "citations": []})
+
+
 async def _judge_with_retry(
     judge: GroundingJudge,
     cases: list[CitationGroundingCase],
@@ -340,15 +378,16 @@ class GroundingValidator:
                 error="Grounding judge decisions must match citation indexes exactly.",
             )
 
-        for citation_index in indices:
-            decision = decision_by_index[citation_index]
-            if not decision.supported:
-                return ValidationResult(
-                    ok=False,
-                    error=(
-                        f"Citation [{citation_index}] is not supported by retrieved "
-                        f"source text: {decision.reason}"
-                    ),
-                )
+        rejected = [d for d in decision_by_index.values() if not d.supported]
+        if rejected:
+            first = min(rejected, key=lambda d: d.citation_index)
+            return ValidationResult(
+                ok=False,
+                error=(
+                    f"Citation [{first.citation_index}] is not supported by retrieved "
+                    f"source text: {first.reason}"
+                ),
+                unsupported=frozenset(d.citation_index for d in rejected),
+            )
 
         return ValidationResult(ok=True)

@@ -15,10 +15,12 @@ from app.auth.dependencies import CurrentUser
 from app.chat.messages import (
     DEFAULT_THREAD_TITLE,
     row_to_ui_message,
+    text_from_parts,
     title_from_user_message,
     ui_message_to_insert,
 )
 from app.database.supabase import get_service_role_client
+from app.grounding.validator import PARTIAL_NOTE
 from app.schemas.chat import CitationPart, CitationPayload, ThreadResponse, UIMessage, thread_row_to_response
 
 log = logging.getLogger(__name__)
@@ -236,7 +238,8 @@ async def _lookup_saved_answer(client: AsyncClient, question: str) -> UIMessage 
     )
     for row in answers.data:
         message = row_to_ui_message(row)
-        if any(isinstance(part, CitationPart) for part in message.parts):
+        partial = PARTIAL_NOTE in text_from_parts(message.parts)
+        if not partial and any(isinstance(part, CitationPart) for part in message.parts):
             return message.model_copy(update={"id": str(uuid.uuid4())})
     return None
 

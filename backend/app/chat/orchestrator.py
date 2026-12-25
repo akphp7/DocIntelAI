@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Sequence
 from supabase import AsyncClient
 
 from app.assistant.agent import answer_question
+from app.assistant.definitions import explain_term
 from app.assistant.deps import DocumentAgentDeps, TurnRegistry
 from app.assistant.outputs import GroundedAnswer
 from app.auth.dependencies import CurrentUser
@@ -19,14 +20,19 @@ from app.chat.streaming import (
     SERVICE_BUSY_MESSAGE,
     stream_grounded_turn_and_persist,
     stream_error,
+    plain_reply,
     stream_status,
+    stream_whole_message,
 )
 from app.grounding.validator import (
     GroundingValidator,
+    ValidationResult,
     fix_uuid_citations,
+    keep_confirmed_part,
     prune_unreferenced_citations,
     reindex_citations,
     repair_excerpts,
+    tidy_insufficient,
 )
 from app.retrieval.retriever import DocumentRetriever
 from app.schemas.chat import UIMessage
@@ -52,6 +58,10 @@ def query_with_history(query: str, history: Sequence[UIMessage]) -> str:
         + "\n".join(lines)
         + f"\n\nCurrent question: {query}"
     )
+
+
+def with_coverage(prompt: str, coverage: str) -> str:
+    return f"Filings you have, by fiscal year:\n{coverage}\n\n{prompt}" if coverage else prompt
 
 
 def _previous_question(history: Sequence[UIMessage]) -> str | None:
@@ -88,6 +98,7 @@ async def run_turn(
     thread_title: str,
     retriever: DocumentRetriever,
     history: Sequence[UIMessage] = (),
+    coverage: str = "",
 ) -> AsyncIterator[str]:
     registry = TurnRegistry()
     loop = asyncio.get_running_loop()
@@ -111,7 +122,7 @@ async def run_turn(
 
     agent_task = asyncio.create_task(
         answer_question(
-            query_with_history(query, history),
+            with_coverage(query_with_history(query, history), coverage),
             deps,
             search_query=query,
             previous_question=_previous_question(history),
@@ -139,6 +150,7 @@ async def run_turn(
 
     # Prune stale citations and kick off grounding validation concurrently
     # while we emit the "Verifying…" status — saves one serial API roundtrip.
+    grounded = tidy_insufficient(grounded)
     grounded = fix_uuid_citations(grounded)
     grounded = reindex_citations(grounded)
     grounded = prune_unreferenced_citations(grounded)
@@ -155,6 +167,11 @@ async def run_turn(
     log.info("check done ok=%s in %.1fs", validation.ok, time.perf_counter() - started)
     if not validation.ok:
         log.warning("Validation failed: %s", validation.error)
+        if validation.unsupported:
+            confirmed = keep_confirmed_part(grounded, validation.unsupported)
+            if confirmed is not None:
+                log.info("kept the confirmed part of the answer")
+                grounded, validation = confirmed, ValidationResult(ok=True)
 
     async for event in stream_grounded_turn_and_persist(
         client=client,
@@ -164,5 +181,30 @@ async def run_turn(
         answer=grounded,
         registry=registry,
         validation=validation,
+    ):
+        yield event
+
+
+async def run_definition(
+    *,
+    client: AsyncClient,
+    thread_id: uuid.UUID,
+    user_message: UIMessage,
+    thread_title: str,
+) -> AsyncIterator[str]:
+    async for event in stream_status("analyzing", "Explaining the term…"):
+        yield event
+    try:
+        text = await explain_term(text_from_parts(user_message.parts))
+    except Exception:
+        async for event in stream_error(SERVICE_BUSY_MESSAGE):
+            yield event
+        return
+    async for event in stream_whole_message(
+        client=client,
+        thread_id=thread_id,
+        user_message=user_message,
+        thread_title=thread_title,
+        message=plain_reply(text),
     ):
         yield event

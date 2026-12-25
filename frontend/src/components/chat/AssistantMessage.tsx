@@ -49,7 +49,6 @@ export function AssistantMessage({
 }: AssistantMessageProps) {
     const text = textFromMessage(message)
     const citations = citationsFromMessage(message)
-    const hasNoEvidence = !isStreaming && text.length > 0 && citations.length === 0
 
     return (
         <div className="min-w-0 space-y-3">
@@ -64,12 +63,6 @@ export function AssistantMessage({
 
             {isStreaming && text ? (
                 <span className="inline-block h-4 w-2 translate-y-0.5 animate-pulse rounded-sm bg-foreground" />
-            ) : null}
-
-            {hasNoEvidence ? (
-                <p className="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                    No filing evidence was found to support this answer.
-                </p>
             ) : null}
 
             {citations.length > 0 ? (

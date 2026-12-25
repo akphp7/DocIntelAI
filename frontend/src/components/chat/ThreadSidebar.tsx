@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Loader2, Plus, Trash2 } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Library, Loader2, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Logo } from '@/components/Logo'
@@ -39,6 +39,7 @@ import { groupByRecency } from '@/lib/format'
 export function ThreadSidebar() {
     const navigate = useNavigate()
     const { threadId } = useParams()
+    const { pathname } = useLocation()
     const { setOpenMobile, isMobile } = useSidebar()
     const { threads, isLoading, error, createNewThread, deleteThread } = useThreads()
     const [isCreating, setIsCreating] = useState(false)
@@ -94,6 +95,21 @@ export function ThreadSidebar() {
                         <Plus className="size-4" />
                         {isCreating ? 'Creating…' : 'New chat'}
                     </Button>
+                    <SidebarMenu>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton asChild isActive={pathname === '/library'}>
+                                <Link
+                                    to="/library"
+                                    onClick={() => {
+                                        if (isMobile) setOpenMobile(false)
+                                    }}
+                                >
+                                    <Library />
+                                    <span>Library</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
                 </SidebarHeader>
 
                 <SidebarContent className="px-1">
