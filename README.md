@@ -273,7 +273,7 @@ pnpm install
 cd backend
 uv sync --group ingest      # adds Docling, needed only for this step
 uv run python -m ingest.load_source_documents
-uv run python -m ingest.chunk_and_embed --all
+uv run python -m ingest.load_missing_chunks   # repeat daily on the free tier until complete
 ```
 
 ### 3. Run

@@ -227,6 +227,14 @@ def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
 
+    if args.all and not (args.force or args.dry_run or args.max_chunks):
+        # Fills gaps chunk by chunk. The older path below skips any filing that already
+        # has a single chunk, which is how smoke-tested filings stayed almost empty.
+        from ingest.load_missing_chunks import load_missing
+
+        load_missing()
+        return
+
     if args.all:
         result = ingest_all(
             max_chunks=args.max_chunks,
