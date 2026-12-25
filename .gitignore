@@ -47,6 +47,8 @@ help.txt
 # Logs
 *.log
 load_log.txt
+backend/evals/results.json
+backend/evals/report.md
 logs/
 
 # Local dev notes (never push — personal learning docs)

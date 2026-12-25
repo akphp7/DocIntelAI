@@ -126,7 +126,7 @@ def _missing_reply(query: str, library: Sequence[LibraryFiling]) -> str | None:
 
 
 def route_message(
-    query: str, library: Sequence[LibraryFiling], *, is_follow_up: bool = False
+    query: str, library: Sequence[LibraryFiling], *, previous_question: str | None = None
 ) -> Route:
     text = " ".join(query.split())
     if _GREETING.match(text):
@@ -152,7 +152,9 @@ def route_message(
     if missing is not None:
         return Route("reply", missing)
     if (
-        not is_follow_up
+        # After a question about a loaded company, "What is operating margin?" may mean that
+        # company's figure, so it stays in the checked pipeline.
+        not (previous_question and find_tickers(previous_question))
         and _DEFINITION.match(text)
         and len(text.split()) <= 14
         and not find_tickers(text)

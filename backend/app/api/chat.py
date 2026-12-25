@@ -14,7 +14,7 @@ from app.assistant.router import coverage_lines, route_message
 from app.auth.dependencies import CurrentUser, get_access_token, get_current_user
 from app.middleware.rate_limit import check_daily_limit, check_rate_limit
 from app.chat.messages import extract_last_user_message, text_from_parts
-from app.chat.orchestrator import run_definition, run_turn
+from app.chat.orchestrator import previous_question, run_definition, run_turn
 from app.chat.streaming import plain_reply, stream_whole_message
 from app.database.chats import (
     create_thread,
@@ -181,7 +181,9 @@ async def post_stream(
     question = text_from_parts(user_message.parts)
     library = await _library_or_none()
     if library:
-        route = route_message(question, library, is_follow_up=bool(history))
+        route = route_message(
+            question, library, previous_question=previous_question(history)
+        )
         if route.kind == "reply":
             return StreamingResponse(
                 stream_whole_message(

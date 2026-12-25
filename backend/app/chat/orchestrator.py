@@ -64,7 +64,7 @@ def with_coverage(prompt: str, coverage: str) -> str:
     return f"Filings you have, by fiscal year:\n{coverage}\n\n{prompt}" if coverage else prompt
 
 
-def _previous_question(history: Sequence[UIMessage]) -> str | None:
+def previous_question(history: Sequence[UIMessage]) -> str | None:
     for message in reversed(history):
         if message.role == "user":
             return text_from_parts(message.parts).strip() or None
@@ -125,7 +125,7 @@ async def run_turn(
             with_coverage(query_with_history(query, history), coverage),
             deps,
             search_query=query,
-            previous_question=_previous_question(history),
+            previous_question=previous_question(history),
         )
     )
 

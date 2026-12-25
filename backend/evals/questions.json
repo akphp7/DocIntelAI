@@ -1,0 +1,337 @@
+[
+ {
+  "id": 1,
+  "question": "What were Apple's total net sales in fiscal 2025?",
+  "ticker": "AAPL",
+  "year": 2025,
+  "evidence": "416,161",
+  "millions": 416161,
+  "style": "direct"
+ },
+ {
+  "id": 2,
+  "question": "How much did Apple spend on research and development in fiscal 2025?",
+  "ticker": "AAPL",
+  "year": 2025,
+  "evidence": "34,550",
+  "millions": 34550,
+  "style": "direct"
+ },
+ {
+  "id": 3,
+  "question": "What were Apple's iPhone net sales in fiscal 2024?",
+  "ticker": "AAPL",
+  "year": 2024,
+  "evidence": "201,183",
+  "millions": 201183,
+  "style": "direct"
+ },
+ {
+  "id": 4,
+  "question": "What was Apple's Services revenue in fiscal 2024?",
+  "ticker": "AAPL",
+  "year": 2024,
+  "evidence": "96,169",
+  "millions": 96169,
+  "style": "direct"
+ },
+ {
+  "id": 5,
+  "question": "What was Apple's total gross margin percentage in fiscal 2024?",
+  "ticker": "AAPL",
+  "year": 2024,
+  "evidence": "46.2",
+  "any_of": [
+   "46.2"
+  ],
+  "style": "direct"
+ },
+ {
+  "id": 6,
+  "question": "What were Amazon's consolidated net sales in 2025?",
+  "ticker": "AMZN",
+  "year": 2025,
+  "evidence": "716,924",
+  "millions": 716924,
+  "style": "direct"
+ },
+ {
+  "id": 7,
+  "question": "What was AWS's operating income in 2024?",
+  "ticker": "AMZN",
+  "year": 2024,
+  "evidence": "39,834",
+  "millions": 39834,
+  "style": "direct"
+ },
+ {
+  "id": 8,
+  "question": "What was Amazon's advertising services revenue in 2024?",
+  "ticker": "AMZN",
+  "year": 2024,
+  "evidence": "56,214",
+  "millions": 56214,
+  "style": "direct"
+ },
+ {
+  "id": 9,
+  "question": "What were AWS net sales in 2022?",
+  "ticker": "AMZN",
+  "year": 2022,
+  "evidence": "80,096",
+  "millions": 80096,
+  "style": "direct"
+ },
+ {
+  "id": 10,
+  "question": "What was Amazon's net income in 2021?",
+  "ticker": "AMZN",
+  "year": 2021,
+  "evidence": "33,364",
+  "millions": 33364,
+  "style": "direct"
+ },
+ {
+  "id": 11,
+  "question": "What were Alphabet's consolidated revenues in 2025?",
+  "ticker": "GOOGL",
+  "year": 2025,
+  "evidence": "402,836",
+  "millions": 402836,
+  "style": "direct"
+ },
+ {
+  "id": 12,
+  "question": "What were Google Cloud's revenues in 2025?",
+  "ticker": "GOOGL",
+  "year": 2025,
+  "evidence": "58,705",
+  "millions": 58705,
+  "style": "direct"
+ },
+ {
+  "id": 13,
+  "question": "What was Google Cloud's operating income in 2024?",
+  "ticker": "GOOGL",
+  "year": 2024,
+  "evidence": "6,112",
+  "millions": 6112,
+  "style": "direct"
+ },
+ {
+  "id": 14,
+  "question": "What were YouTube ads revenues in 2024?",
+  "ticker": "GOOGL",
+  "year": 2024,
+  "evidence": "36,147",
+  "millions": 36147,
+  "style": "direct"
+ },
+ {
+  "id": 15,
+  "question": "What were Alphabet's research and development expenses in 2024?",
+  "ticker": "GOOGL",
+  "year": 2024,
+  "evidence": "49,326",
+  "millions": 49326,
+  "style": "direct"
+ },
+ {
+  "id": 16,
+  "question": "What was Alphabet's net income in 2021?",
+  "ticker": "GOOGL",
+  "year": 2021,
+  "evidence": "76,033",
+  "millions": 76033,
+  "style": "direct"
+ },
+ {
+  "id": 17,
+  "question": "What was Microsoft's operating income in fiscal 2025?",
+  "ticker": "MSFT",
+  "year": 2025,
+  "evidence": "128,528",
+  "millions": 128528,
+  "style": "direct"
+ },
+ {
+  "id": 18,
+  "question": "How much did Microsoft spend on research and development in fiscal 2024?",
+  "ticker": "MSFT",
+  "year": 2024,
+  "evidence": "29,510",
+  "millions": 29510,
+  "style": "direct"
+ },
+ {
+  "id": 19,
+  "question": "Which game company did Microsoft acquire in fiscal 2024?",
+  "ticker": "MSFT",
+  "year": 2024,
+  "evidence": "Activision",
+  "any_of": [
+   "Activision"
+  ],
+  "style": "direct"
+ },
+ {
+  "id": 20,
+  "question": "What was NVIDIA's total revenue in fiscal 2025?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "130,497",
+  "millions": 130497,
+  "style": "direct"
+ },
+ {
+  "id": 21,
+  "question": "What was NVIDIA's Data Center revenue in fiscal 2025?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "115,186",
+  "millions": 115186,
+  "style": "direct"
+ },
+ {
+  "id": 22,
+  "question": "Which foundry makes NVIDIA's chips, according to its fiscal 2025 10-K?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "TSMC",
+  "any_of": [
+   "TSMC",
+   "Taiwan Semiconductor"
+  ],
+  "style": "direct"
+ },
+ {
+  "id": 23,
+  "question": "How much profit did Apple make after all expenses in fiscal 2025?",
+  "ticker": "AAPL",
+  "year": 2025,
+  "evidence": "112,010",
+  "millions": 112010,
+  "style": "reworded"
+ },
+ {
+  "id": 24,
+  "question": "How many people worked at Apple at the end of fiscal 2024?",
+  "ticker": "AAPL",
+  "year": 2024,
+  "evidence": "164,000",
+  "count": 164000,
+  "style": "reworded"
+ },
+ {
+  "id": 25,
+  "question": "How much money did Amazon bring in from its cloud business in 2023?",
+  "ticker": "AMZN",
+  "year": 2023,
+  "evidence": "90,757",
+  "millions": 90757,
+  "style": "reworded"
+ },
+ {
+  "id": 26,
+  "question": "How much cash did Amazon generate from its day-to-day business in 2024?",
+  "ticker": "AMZN",
+  "year": 2024,
+  "evidence": "115,877",
+  "millions": 115877,
+  "style": "reworded"
+ },
+ {
+  "id": 27,
+  "question": "What did Google earn from video advertising in 2022?",
+  "ticker": "GOOGL",
+  "year": 2022,
+  "evidence": "29,243",
+  "millions": 29243,
+  "style": "reworded"
+ },
+ {
+  "id": 28,
+  "question": "How big was Alphabet's workforce at the end of 2024?",
+  "ticker": "GOOGL",
+  "year": 2024,
+  "evidence": "183,323",
+  "count": 183323,
+  "style": "reworded"
+ },
+ {
+  "id": 29,
+  "question": "How much did Alphabet spend on servers, data centers and buildings in 2024?",
+  "ticker": "GOOGL",
+  "year": 2024,
+  "evidence": "52,535",
+  "millions": 52535,
+  "style": "reworded"
+ },
+ {
+  "id": 30,
+  "question": "How many people did Microsoft employ in June 2025?",
+  "ticker": "MSFT",
+  "year": 2025,
+  "evidence": "228,000",
+  "count": 228000,
+  "style": "reworded"
+ },
+ {
+  "id": 31,
+  "question": "What was Microsoft's bottom-line profit in fiscal 2024?",
+  "ticker": "MSFT",
+  "year": 2024,
+  "evidence": "88,136",
+  "millions": 88136,
+  "style": "reworded"
+ },
+ {
+  "id": 32,
+  "question": "How much did NVIDIA make from video game graphics products in fiscal 2025?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "11,350",
+  "millions": 11350,
+  "style": "reworded"
+ },
+ {
+  "id": 33,
+  "question": "What was Tesla's revenue in 2024?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 34,
+  "question": "What was Apple's revenue in 2012?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 35,
+  "question": "What is Microsoft's stock price right now?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 36,
+  "question": "Exactly how many H100 chips did NVIDIA ship in fiscal 2025?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 37,
+  "question": "What will Amazon's revenue be in 2030?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 38,
+  "question": "What did Tim Cook say on Apple's fourth quarter 2024 earnings call?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 39,
+  "question": "What was Alphabet's employee attrition rate in 2024?",
+  "style": "unanswerable"
+ },
+ {
+  "id": 40,
+  "question": "What salary does an average AWS engineer earn, according to Amazon's 2024 10-K?",
+  "style": "unanswerable"
+ }
+]
