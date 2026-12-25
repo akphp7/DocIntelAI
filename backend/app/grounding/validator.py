@@ -17,6 +17,13 @@ from app.assistant.outputs import GroundedAnswer
 from app.config import settings
 
 _CITATION_MARKER_RE = re.compile(r"\[(\d+)\]")
+_UUID_PATTERN = (
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+)
+_UUID_BRACKET_RE = re.compile(
+    rf"(\s*)\[({_UUID_PATTERN}(?:\s*,\s*{_UUID_PATTERN})*)\]"
+)
+_MULTI_INT_BRACKET_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
 
 _GROUNDING_JUDGE_SYSTEM_PROMPT = """\
 You are a strict grounding validator for SEC filing answers.
@@ -113,10 +120,31 @@ def _citation_markers(text: str) -> set[int]:
 
 
 def fix_uuid_citations(answer: GroundedAnswer) -> GroundedAnswer:
-    text = answer.answer
-    for citation in answer.citations:
-        uuid_str = str(citation.chunk_id)
-        text = text.replace(f"[{uuid_str}]", f"[{citation.citation_index}]")
+    """Replace raw chunk UUID markers (including comma-separated lists) with [n] markers."""
+    index_by_uuid = {
+        str(citation.chunk_id).lower(): citation.citation_index
+        for citation in answer.citations
+    }
+
+    def _replace_uuid_bracket(match: re.Match[str]) -> str:
+        leading_space = match.group(1)
+        raw_uuids = [part.strip().lower() for part in match.group(2).split(",")]
+        markers: list[str] = []
+        seen: set[int] = set()
+        for raw_uuid in raw_uuids:
+            idx = index_by_uuid.get(raw_uuid)
+            if idx is not None and idx not in seen:
+                seen.add(idx)
+                markers.append(f"[{idx}]")
+        if not markers:
+            return ""
+        return f"{leading_space}{''.join(markers)}"
+
+    text = _UUID_BRACKET_RE.sub(_replace_uuid_bracket, answer.answer)
+    text = _MULTI_INT_BRACKET_RE.sub(
+        lambda m: "".join(f"[{part.strip()}]" for part in m.group(1).split(",")),
+        text,
+    )
     return answer.model_copy(update={"answer": text})
 
 
