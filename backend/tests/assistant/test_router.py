@@ -71,7 +71,11 @@ def test_terms_are_explained(text: str) -> None:
 
 
 def test_definition_style_follow_up_uses_the_filings() -> None:
-    assert route_message("What is operating margin?", LIBRARY, is_follow_up=True).kind == "filings"
+    text = "What is operating margin?"
+    after_company = route_message(text, LIBRARY, previous_question="AWS sales in 2024?")
+    assert after_company.kind == "filings"
+    after_other = route_message(text, LIBRARY, previous_question="What was Tesla's revenue?")
+    assert after_other.kind == "definition"
 
 
 def test_company_that_is_not_in_the_library() -> None:
