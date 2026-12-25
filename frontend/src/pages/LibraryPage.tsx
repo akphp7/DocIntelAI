@@ -75,6 +75,7 @@ export function LibraryPage() {
             const name = filing.companyName.replace(/(\.com)?,? (Inc\.?|Corporation)$/, '')
             navigate(`/chats/${id}`, {
                 state: {
+                    documentIds: [filing.id],
                     initialPrompt: `What were ${name}'s main sources of revenue in fiscal ${filing.fiscalYear}, and how did they change?`,
                 },
             })
@@ -123,7 +124,7 @@ export function LibraryPage() {
                         <ul className="divide-y">
                             {company.filings.map((filing) => (
                                 <FilingRow
-                                    key={filing.sourceUrl}
+                                    key={filing.id}
                                     filing={filing}
                                     disabled={isStarting}
                                     onAsk={() => void ask(filing)}

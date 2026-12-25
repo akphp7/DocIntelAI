@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
@@ -17,6 +18,7 @@ router = APIRouter(tags=["library"])
 class FilingResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
+    id: UUID
     ticker: str
     company_name: str = Field(serialization_alias="companyName")
     form: str

@@ -125,8 +125,30 @@ def _missing_reply(query: str, library: Sequence[LibraryFiling]) -> str | None:
     return None
 
 
+def _outside_selection_reply(query: str, selected: Sequence[LibraryFiling]) -> str | None:
+    """Say so when the question is about a filing the user has not selected."""
+    chosen = f"You're searching only:\n\n{coverage_lines(selected)}"
+    wanted_years = set(find_years(query))
+    outside: list[str] = []
+    for ticker in find_tickers(query):
+        name = _COMPANY_LABELS.get(ticker, ticker)
+        years = {f.fiscal_year for f in selected if f.ticker == ticker}
+        if not years:
+            outside.append(name)
+        elif wanted_years and not any(w <= y <= w + 2 for w in wanted_years for y in years):
+            return (
+                f"The {name} filing for {_year_text(sorted(wanted_years))} isn't in your "
+                f"selected documents. {chosen}"
+            )
+    if outside:
+        verb = "isn't" if len(outside) == 1 else "aren't"
+        return f"{' and '.join(outside)} {verb} in your selected documents. {chosen}"
+    return None
+
+
 def route_message(
-    query: str, library: Sequence[LibraryFiling], *, previous_question: str | None = None
+    query: str, library: Sequence[LibraryFiling], *, previous_question: str | None = None,
+    selected: Sequence[LibraryFiling] | None = None,
 ) -> Route:
     text = " ".join(query.split())
     if _GREETING.match(text):
@@ -139,7 +161,10 @@ def route_message(
     if _THANKS.match(text):
         return Route("reply", "Happy to help. Ask me anything else about the filings.")
     if _LIBRARY.search(text) and not find_tickers(text):
-        return Route("reply", _library_reply(library))
+        reply = _library_reply(library)
+        if selected is not None:
+            reply += f"\n\nThis chat is set to search only:\n\n{coverage_lines(selected)}"
+        return Route("reply", reply)
     if _ABOUT.search(text) and not find_tickers(text):
         return Route(
             "reply",
@@ -149,6 +174,8 @@ def route_message(
             f"Right now I have:\n\n{coverage_lines(library)}",
         )
     missing = _missing_reply(text, library)
+    if missing is None and selected is not None:
+        missing = _outside_selection_reply(text, selected)
     if missing is not None:
         return Route("reply", missing)
     if (

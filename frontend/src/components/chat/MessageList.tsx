@@ -7,8 +7,11 @@ import {
     ChatContainerRoot,
 } from '@/components/ui/chat-container'
 import { PromptSuggestion } from '@/components/ui/prompt-suggestion'
+import { Button } from '@/components/ui/button'
 import { ScrollButton } from '@/components/ui/scroll-button'
 import {
+    citationsFromMessage,
+    scopeFromMessage,
     textFromMessage,
     type CitationPayload,
     type PipelineStatus as PipelineStatusState,
@@ -22,6 +25,7 @@ type MessageListProps = {
     selectedCitationIndex: number | null
     onSelectCitation: (citation: CitationPayload) => void
     onSendSuggestion: (text: string) => void
+    onSearchAll: (question: string) => void
 }
 
 export function MessageList({
@@ -31,6 +35,7 @@ export function MessageList({
     selectedCitationIndex,
     onSelectCitation,
     onSendSuggestion,
+    onSearchAll,
 }: MessageListProps) {
     const isBusy = status === 'submitted' || status === 'streaming'
     const lastMessage = messages[messages.length - 1]
@@ -38,6 +43,15 @@ export function MessageList({
         status === 'streaming' &&
         lastMessage?.role === 'assistant' &&
         textFromMessage(lastMessage).length > 0
+
+    // A limited search that found nothing: offer the same question across every filing.
+    const question = messages[messages.length - 2]
+    const canSearchAll =
+        !isBusy &&
+        lastMessage?.role === 'assistant' &&
+        citationsFromMessage(lastMessage).length === 0 &&
+        question?.role === 'user' &&
+        scopeFromMessage(question).length > 0
 
     // Show the pipeline block while the model is working but before answer text arrives.
     const showPipeline = isBusy && !lastIsStreamingAssistant
@@ -79,6 +93,17 @@ export function MessageList({
                         isStreaming={message === lastMessage && lastIsStreamingAssistant}
                     />
                 ))}
+
+                {canSearchAll ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="self-start"
+                        onClick={() => onSearchAll(textFromMessage(question))}
+                    >
+                        Search all filings instead
+                    </Button>
+                ) : null}
 
                 {showPipeline ? (
                     <PipelineStatus

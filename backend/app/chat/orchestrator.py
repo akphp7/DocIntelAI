@@ -99,6 +99,7 @@ async def run_turn(
     retriever: DocumentRetriever,
     history: Sequence[UIMessage] = (),
     coverage: str = "",
+    document_ids: list[uuid.UUID] | None = None,
 ) -> AsyncIterator[str]:
     registry = TurnRegistry()
     loop = asyncio.get_running_loop()
@@ -113,6 +114,7 @@ async def run_turn(
         thread_id=thread_id,
         user_id=user.id,
         on_status=on_status,
+        document_ids=document_ids,
     )
     query = text_from_parts(user_message.parts).strip()
     if not query:

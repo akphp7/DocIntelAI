@@ -14,6 +14,7 @@ from app.schemas.chat import (
     CitationPart,
     CitationPayload,
     MessagePart,
+    ScopePart,
     TextPart,
     UIMessage,
 )
@@ -63,6 +64,8 @@ def _parse_part(raw: dict[str, Any]) -> MessagePart:
     if part_type == "data-status":
         from app.schemas.chat import StatusPart
         return StatusPart.model_validate(raw)
+    if part_type == "data-scope":
+        return ScopePart.model_validate(raw)
     raise ValueError(f"Unsupported message part type: {part_type!r}")
 
 

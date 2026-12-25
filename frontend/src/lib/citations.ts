@@ -62,6 +62,18 @@ export function isStatusPart(
     return typeof data.stage === 'string' && typeof data.message === 'string'
 }
 
+export type ScopePart = { type: 'data-scope'; data: { documentIds: string[] } }
+
+export function scopeFromMessage(message: UIMessage | undefined): string[] {
+    for (const part of message?.parts ?? []) {
+        if (isDataUIPart(part) && part.type === 'data-scope') {
+            const ids = (part.data as { documentIds?: unknown } | null)?.documentIds
+            if (Array.isArray(ids)) return ids.filter((id) => typeof id === 'string')
+        }
+    }
+    return []
+}
+
 export function citationsFromMessage(message: UIMessage): CitationPayload[] {
     return message.parts
         .filter(isCitationPart)

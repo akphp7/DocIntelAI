@@ -217,7 +217,7 @@ async def _lookup_saved_answer(client: AsyncClient, question: str) -> UIMessage 
     """
     asked = await (
         client.table("chat_messages")
-        .select("thread_id")
+        .select("thread_id,parts")
         .eq("role", "user")
         .eq("sequence", 0)
         .eq("content", question)
@@ -225,7 +225,12 @@ async def _lookup_saved_answer(client: AsyncClient, question: str) -> UIMessage 
         .limit(5)
         .execute()
     )
-    thread_ids = [row["thread_id"] for row in asked.data]
+    # An answer limited to chosen documents is not an answer from the whole library.
+    thread_ids = [
+        row["thread_id"]
+        for row in asked.data
+        if not any(part.get("type") == "data-scope" for part in row.get("parts") or [])
+    ]
     if not thread_ids:
         return None
     answers = await (

@@ -39,6 +39,12 @@ def _build_filters(filters: SearchFilters | None) -> _FilterClause:
         clauses.append("sd.form = :form")
         params["form"] = filters.form
 
+    if filters.document_ids is not None:
+        # Applied before ranking, so other documents can neither appear nor crowd out
+        # the selected ones. An empty list matches nothing.
+        clauses.append("dc.document_id = ANY(CAST(:document_ids AS uuid[]))")
+        params["document_ids"] = [str(document_id) for document_id in filters.document_ids]
+
     if not clauses:
         return _FilterClause("", {})
 

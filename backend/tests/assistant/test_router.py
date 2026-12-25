@@ -1,3 +1,4 @@
+import uuid
 from datetime import date
 
 import pytest
@@ -8,7 +9,7 @@ from app.database.library import LibraryFiling, filing_status
 
 def _filing(ticker: str, year: int, status: str = "ready") -> LibraryFiling:
     return LibraryFiling(
-        ticker=ticker, company_name=ticker, form="10-K", fiscal_year=year,
+        id=uuid.uuid4(), ticker=ticker, company_name=ticker, form="10-K", fiscal_year=year,
         filing_date=date(year, 12, 1), source_url="x", status=status,
     )
 

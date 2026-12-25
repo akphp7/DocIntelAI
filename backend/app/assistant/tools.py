@@ -66,6 +66,8 @@ def _search_sync(
         ticker=ticker,
         form=form,
         fiscal_years=_parse_fiscal_years(fiscal_years),
+        # Not a tool argument: the model cannot widen the selection.
+        document_ids=deps.document_ids,
     )
     return deps.retriever.search(query, filters=filters)
 
