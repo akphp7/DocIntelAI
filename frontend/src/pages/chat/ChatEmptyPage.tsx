@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { LogoMark } from '@/components/Logo'
 import { PromptSuggestion } from '@/components/ui/prompt-suggestion'
+import { useLibrary } from '@/hooks/useLibrary'
 import { useThreads } from '@/hooks/useThreads'
 import { EXAMPLE_QUESTIONS } from '@/lib/suggestions'
 
 export function ChatEmptyPage() {
     const navigate = useNavigate()
     const { createNewThread } = useThreads()
+    const { companies } = useLibrary()
+    const available = companies
+        ?.filter((company) => company.filings.some((filing) => filing.status !== 'not_loaded'))
+        .map((company) => company.companyName.replace(/(\.com)?,? (Inc\.?|Corporation)$/, ''))
     const [isStarting, setIsStarting] = useState(false)
 
     async function startConversation(prompt?: string) {
@@ -34,6 +39,14 @@ export function ChatEmptyPage() {
                         Ask a question about SEC filings. Every answer is grounded in source documents
                         with verifiable citations.
                     </p>
+                    {available && available.length > 0 ? (
+                        <p className="max-w-md text-sm text-muted-foreground">
+                            Available: {available.join(', ')}.{' '}
+                            <Link to="/library" className="text-foreground underline underline-offset-4">
+                                See all filings
+                            </Link>
+                        </p>
+                    ) : null}
                 </div>
             </div>
 

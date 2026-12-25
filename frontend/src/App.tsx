@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { PublicRoute } from '@/components/PublicRoute'
 import { ChatEmptyPage } from '@/pages/chat/ChatEmptyPage'
 import { ChatThreadPage } from '@/pages/chat/ChatThreadPage'
+import { LibraryPage } from '@/pages/LibraryPage'
 import { Login } from '@/pages/Login'
 import { SignUp } from '@/pages/SignUp'
 
@@ -39,6 +40,16 @@ function App() {
         >
           <Route index element={<ChatEmptyPage />} />
           <Route path=":threadId" element={<ChatThreadPage />} />
+        </Route>
+        <Route
+          path="/library"
+          element={
+            <ProtectedRoute>
+              <ChatLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<LibraryPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/chats" replace />} />
       </Routes>

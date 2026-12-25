@@ -13,7 +13,7 @@ from app.assistant.outputs import GroundedAnswer
 from app.chat.messages import build_assistant_message, text_from_parts
 from app.database.chats import append_grounded_turn
 from app.grounding.validator import ValidationResult
-from app.schemas.chat import CitationPart, StatusPart, StatusPayload, UIMessage
+from app.schemas.chat import CitationPart, StatusPart, StatusPayload, TextPart, UIMessage
 
 GROUNDING_FAILURE_MESSAGE = (
     "I found relevant source passages, but I could not fully verify the answer "
@@ -120,20 +120,25 @@ async def stream_grounded_turn_and_persist(
         )
 
 
-async def stream_saved_answer(
+def plain_reply(text: str) -> UIMessage:
+    """A reply without citations: greetings, library answers, definitions."""
+    return UIMessage(id=str(uuid.uuid4()), role="assistant", parts=[TextPart(text=text)])
+
+
+async def stream_whole_message(
     *,
     client: AsyncClient,
     thread_id: uuid.UUID,
     user_message: UIMessage,
     thread_title: str,
-    saved: UIMessage,
+    message: UIMessage,
 ) -> AsyncIterator[str]:
-    message_id = str(saved.id)
+    message_id = str(message.id)
     try:
         yield _sse_event({"type": "start", "messageId": message_id})
-        async for event in _text_events(text_from_parts(saved.parts), message_id=message_id):
+        async for event in _text_events(text_from_parts(message.parts), message_id=message_id):
             yield event
-        citations = [part for part in saved.parts if isinstance(part, CitationPart)]
+        citations = [part for part in message.parts if isinstance(part, CitationPart)]
         async for event in _citation_events(citations):
             yield event
         yield _sse_event({"type": "finish"})
@@ -142,6 +147,6 @@ async def stream_saved_answer(
             client,
             thread_id=thread_id,
             user_message=user_message,
-            assistant_message=saved,
+            assistant_message=message,
             thread_title=thread_title,
         )

@@ -6,6 +6,7 @@ from sqlalchemy import text
 import uvicorn
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
+from app.api.library import router as library_router
 from app.config import settings
 from app.database.session import get_session
 
@@ -17,6 +18,7 @@ for noisy in ("httpx", "httpcore", "google_genai", "hpack"):
 app = FastAPI(title="DocIntelAI")
 app.include_router(auth_router)
 app.include_router(chat_router)
+app.include_router(library_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

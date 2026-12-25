@@ -1,4 +1,4 @@
-import { Outlet, useParams } from 'react-router-dom'
+import { Outlet, useLocation, useParams } from 'react-router-dom'
 
 import { ThreadSidebar } from '@/components/chat/ThreadSidebar'
 import { ThreadsProvider } from '@/components/chat/ThreadsProvider'
@@ -12,13 +12,14 @@ import { useThreads } from '@/hooks/useThreads'
 function ChatHeader() {
     const { threadId } = useParams()
     const { threads } = useThreads()
+    const { pathname } = useLocation()
     const activeThread = threads.find((thread) => thread.id === threadId)
 
     return (
         <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/60">
             <SidebarTrigger className="text-muted-foreground" />
             <span className="truncate text-sm font-medium text-foreground">
-                {activeThread?.title ?? 'DocIntelAI'}
+                {activeThread?.title ?? (pathname === '/library' ? 'Library' : 'DocIntelAI')}
             </span>
         </header>
     )

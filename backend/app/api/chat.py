@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Literal
 
@@ -9,11 +10,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from app.assistant.router import coverage_lines, route_message
 from app.auth.dependencies import CurrentUser, get_access_token, get_current_user
 from app.middleware.rate_limit import check_daily_limit, check_rate_limit
 from app.chat.messages import extract_last_user_message, text_from_parts
-from app.chat.orchestrator import run_turn
-from app.chat.streaming import stream_saved_answer
+from app.chat.orchestrator import run_definition, run_turn
+from app.chat.streaming import plain_reply, stream_whole_message
 from app.database.chats import (
     create_thread,
     delete_thread,
@@ -23,6 +25,7 @@ from app.database.chats import (
     require_thread_access,
 )
 from app.database.documents import get_chunk_context
+from app.database.library import LibraryFiling, load_library
 from app.database.models import DocumentChunk
 from app.database.session import get_session
 from app.database.supabase import create_user_client
@@ -39,6 +42,15 @@ from app.schemas.chat import (
 )
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+async def _library_or_none() -> list[LibraryFiling] | None:
+    """The library only improves the reply, so a problem here must not block a question."""
+    try:
+        return await run_in_threadpool(load_library)
+    except Exception:
+        logging.getLogger(__name__).exception("Could not load the library")
+        return None
 
 
 def _chunk_role(
@@ -166,16 +178,43 @@ async def post_stream(
     # Earlier turns come from the saved thread, not from the browser.
     history = await load_messages(client, body.thread_id)
 
-    if not history:
-        saved = await find_saved_answer(client, text_from_parts(user_message.parts))
-        if saved is not None:
+    question = text_from_parts(user_message.parts)
+    library = await _library_or_none()
+    if library:
+        route = route_message(question, library, is_follow_up=bool(history))
+        if route.kind == "reply":
             return StreamingResponse(
-                stream_saved_answer(
+                stream_whole_message(
                     client=client,
                     thread_id=body.thread_id,
                     user_message=user_message,
                     thread_title=thread.title,
-                    saved=saved,
+                    message=plain_reply(route.reply),
+                ),
+                media_type="text/event-stream",
+            )
+        if route.kind == "definition":
+            check_daily_limit()
+            return StreamingResponse(
+                run_definition(
+                    client=client,
+                    thread_id=body.thread_id,
+                    user_message=user_message,
+                    thread_title=thread.title,
+                ),
+                media_type="text/event-stream",
+            )
+
+    if not history:
+        saved = await find_saved_answer(client, question)
+        if saved is not None:
+            return StreamingResponse(
+                stream_whole_message(
+                    client=client,
+                    thread_id=body.thread_id,
+                    user_message=user_message,
+                    thread_title=thread.title,
+                    message=saved,
                 ),
                 media_type="text/event-stream",
             )
@@ -191,6 +230,7 @@ async def post_stream(
             thread_title=thread.title,
             retriever=retriever,
             history=history,
+            coverage=coverage_lines(library) if library else "",
         ),
         media_type="text/event-stream",
     )
