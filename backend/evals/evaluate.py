@@ -59,7 +59,8 @@ from app.schemas.chat import TextPart, UIMessage  # noqa: E402
 
 RESULTS = HERE / "results.json"
 REPORT = HERE / "report.md"
-TOP = 5
+TOP = 5  # used for the search comparison
+DEPTH = 10
 PAUSE_SECONDS = 6  # keeps the run under the free per-minute limits
 
 _NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(trillion|billion|million|thousand|[TBM]\b)?", re.I)
@@ -96,7 +97,7 @@ def is_correct(item: dict, answer: str) -> bool:
 
 def first_hit(ids: list, item: dict, session) -> int | None:
     """Position (from 1) of the first result that contains the evidence."""
-    ids = ids[:TOP]
+    ids = ids[:DEPTH]
     rows = session.execute(
         select(DocumentChunk.id, DocumentChunk.text)
         .join(SourceDocument)
@@ -199,12 +200,15 @@ def build_report(items: list[dict], results: dict) -> str:
         cells = []
         for style in (None, "direct", "reworded"):
             group = [s[mode] for i, s in searched if style in (None, i["style"])]
-            cells.append(share(sum(p is not None for p in group), len(group)))
-        ranks = [1 / s[mode] if s[mode] else 0 for _, s in searched]
+            cells.append(share(sum(bool(p) and p <= TOP for p in group), len(group)))
+        ranks = [1 / s[mode] if s[mode] and s[mode] <= TOP else 0 for _, s in searched]
         lines.append(
             f"| {mode} | {' | '.join(cells)} | "
             f"{statistics.mean(ranks) if ranks else 0:.2f} |"
         )
+    given = settings.retrieval_top_k
+    found = sum(bool(s["combined"]) and s["combined"] <= given for _, s in searched)
+    lines += ["", f"The AI is given the top {given}: right passage in {share(found, len(searched))}."]
     grades = [r["grade"] for _, r in answerable]
     shown = grades.count("correct") + grades.count("wrong")
     lines += [
@@ -215,6 +219,15 @@ def build_report(items: list[dict], results: dict) -> str:
         "|---|---|",
         f"| Correct answers | {share(grades.count('correct'), len(grades))} |",
         f"| Correct, of the answers shown to the user | {share(grades.count('correct'), shown)} |",
+        *(
+            f"| Correct, {name} questions | "
+            + share(
+                sum(r["grade"] == "correct" for i, r in answerable if i["set"] == name),
+                sum(i["set"] == name for i, _ in answerable),
+            )
+            + " |"
+            for name in ("first", "new")
+        ),
         f"| Wrong answers shown | {share(grades.count('wrong'), len(grades))} |",
         f"| Said it could not find it | {share(grades.count('not found'), len(grades))} |",
         f"| Stopped by the citation check | {share(grades.count('blocked'), len(grades))} |",

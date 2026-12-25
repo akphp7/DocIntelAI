@@ -60,6 +60,14 @@ def query_with_history(query: str, history: Sequence[UIMessage]) -> str:
     )
 
 
+def _clean_up(answer: GroundedAnswer, registry: TurnRegistry) -> GroundedAnswer:
+    answer = tidy_insufficient(answer)
+    answer = fix_uuid_citations(answer)
+    answer = reindex_citations(answer)
+    answer = prune_unreferenced_citations(answer)
+    return repair_excerpts(answer, registry)
+
+
 def with_coverage(prompt: str, coverage: str) -> str:
     return f"Filings you have, by fiscal year:\n{coverage}\n\n{prompt}" if coverage else prompt
 
@@ -152,11 +160,7 @@ async def run_turn(
 
     # Prune stale citations and kick off grounding validation concurrently
     # while we emit the "Verifying…" status — saves one serial API roundtrip.
-    grounded = tidy_insufficient(grounded)
-    grounded = fix_uuid_citations(grounded)
-    grounded = reindex_citations(grounded)
-    grounded = prune_unreferenced_citations(grounded)
-    grounded = repair_excerpts(grounded, registry)
+    grounded = _clean_up(grounded, registry)
     validation_task = asyncio.create_task(
         GroundingValidator().validate(grounded, registry)
     )
@@ -174,6 +178,24 @@ async def run_turn(
             if confirmed is not None:
                 log.info("kept the confirmed part of the answer")
                 grounded, validation = confirmed, ValidationResult(ok=True)
+            else:
+                async for event in stream_status("verifying", "Correcting the answer…"):
+                    yield event
+                try:
+                    second = await answer_question(
+                        with_coverage(query_with_history(query, history), coverage),
+                        deps,
+                        search_query=query,
+                        previous_question=previous_question(history),
+                        feedback=validation.error,
+                    )
+                    second = _clean_up(second, registry)
+                    checked = await GroundingValidator().validate(second, registry)
+                    log.info("second attempt ok=%s", checked.ok)
+                    if checked.ok:
+                        grounded, validation = second, checked
+                except Exception:
+                    log.warning("Second attempt failed")
 
     async for event in stream_grounded_turn_and_persist(
         client=client,

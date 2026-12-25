@@ -59,3 +59,30 @@ def test_agent_sees_every_retrieved_chunk_in_full() -> None:
     for i in range(5):
         assert f" END{i}\n" in output
         assert f"END{i}-1" in output and f"END{i}-2" in output
+
+
+def test_tables_are_shortened_without_losing_values() -> None:
+    from app.retrieval.types import compact_tables
+
+    table = (
+        "Results:\n| | | 2025 | 2025 | | 2024 |\n| - | - | - | - | - | - |\n"
+        "| Net sales | Net sales | $ | 416 | | | 416 | 6 | 6 | % |"
+    )
+    short = compact_tables(table)
+    assert "| Net sales | $ | 416 | 416 | 6 | 6 | % |" in short
+    assert "| - |" not in short
+    assert short.startswith("Results:")
+
+
+def test_passages_do_not_download_whole_filings() -> None:
+    from sqlalchemy import select
+    from sqlalchemy.dialects import postgresql
+
+    from app.database.models import DocumentChunk
+    from app.retrieval.retriever import PASSAGE_COLUMNS
+
+    sql = str(
+        select(DocumentChunk).options(*PASSAGE_COLUMNS).compile(dialect=postgresql.dialect())
+    )
+    for heavy in ("markdown_content", "embedding", "chunk_metadata"):
+        assert heavy not in sql

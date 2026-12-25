@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from uuid import UUID
 
@@ -11,6 +12,32 @@ from pydantic import BaseModel, Field
 # reads every retrieved chunk in full, the same text the grounding judge checks.
 MAX_PASSAGE_EXCERPT_CHARS = 6_000
 MAX_AGENT_OUTPUT_CHARS = 90_000
+
+
+_EMPTY_CELLS = re.compile(r"\|(?:\s*\|)+")
+_RULE_LINE = re.compile(r"^\s*\|(?:\s*:?-+:?\s*\|)+\s*$")
+
+
+def compact_tables(text: str) -> str:
+    """Shorten the padded tables SEC filings turn into, keeping every value in order.
+
+    "| Net sales | Net sales | $ | 416 | | | |" becomes "| Net sales | $ | 416 |".
+    Repeated labels are merged, but repeated numbers are kept: two years can be equal.
+    """
+    lines = []
+    for line in text.splitlines():
+        if _RULE_LINE.match(line):
+            continue
+        if line.count("|") > 2:
+            line = _EMPTY_CELLS.sub("|", line)
+            cells: list[str] = []
+            for cell in line.split("|"):
+                same = bool(cells) and cell.strip() == cells[-1].strip()
+                if not (same and not re.search(r"\d", cell)):
+                    cells.append(cell)
+            line = "|".join(cells)
+        lines.append(line)
+    return "\n".join(lines)
 
 
 class SearchFilters(BaseModel):
@@ -48,7 +75,7 @@ def _format_one_passage(passage: RetrievedPassage, *, include_neighbors: bool) -
     year = passage.fiscal_year or passage.filing_date.year
     page = f" p.{passage.page}" if passage.page else ""
     section = f" ({passage.section})" if passage.section else ""
-    excerpt = passage.text.strip()
+    excerpt = compact_tables(passage.text.strip())
     if len(excerpt) > MAX_PASSAGE_EXCERPT_CHARS:
         excerpt = excerpt[:MAX_PASSAGE_EXCERPT_CHARS] + "..."
     header = (
@@ -58,7 +85,7 @@ def _format_one_passage(passage: RetrievedPassage, *, include_neighbors: bool) -
     lines = [header]
     if include_neighbors:
         for neighbor in passage.neighbors:
-            neighbor_excerpt = neighbor.text.strip()
+            neighbor_excerpt = compact_tables(neighbor.text.strip())
             if len(neighbor_excerpt) > MAX_PASSAGE_EXCERPT_CHARS:
                 neighbor_excerpt = neighbor_excerpt[:MAX_PASSAGE_EXCERPT_CHARS] + "..."
             lines.append(

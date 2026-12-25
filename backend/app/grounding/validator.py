@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import logging
 import re
@@ -16,6 +17,8 @@ from pydantic import BaseModel, Field
 from app.assistant.deps import TurnRegistry
 from app.assistant.outputs import GroundedAnswer
 from app.config import settings
+from app.hedge import first_success
+from app.retrieval.types import compact_tables
 
 log = logging.getLogger(__name__)
 
@@ -80,19 +83,37 @@ class GroundingJudge(Protocol):
     ) -> list[CitationGroundingDecision]: ...
 
 
+@functools.cache
+def _judge_client() -> genai.Client:
+    return genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=genai_types.HttpOptions(
+            timeout=int(settings.judge_timeout_seconds * 1000)
+        ),
+    )
+
+
+async def _hedged_judge(
+    cases: list[CitationGroundingCase],
+) -> list[CitationGroundingDecision]:
+    """Check with the main judge, and a second model if the first is slow or failing."""
+    names = dict.fromkeys([settings.gemini_grounding_model, settings.gemini_model])
+    return await first_success(
+        [
+            (f"check {name}", lambda name=name: GeminiGroundingJudge(name).judge(cases))
+            for name in names
+        ],
+        start_next_after=settings.judge_hedge_seconds,
+        timeout=settings.judge_timeout_seconds,
+    )
+
+
 class GeminiGroundingJudge:
     """Citation grounding judge backed by Gemini (google-genai SDK)."""
 
-    def __init__(self) -> None:
-        self._client = genai.Client(
-            api_key=settings.gemini_api_key,
-            http_options=genai_types.HttpOptions(
-                timeout=int(settings.judge_timeout_seconds * 1000)
-            ),
-        )
-        # The retry uses a different model, which has its own quota.
-        self._models = [settings.gemini_grounding_model, settings.gemini_model]
-        self._attempt = 0
+    def __init__(self, model: str) -> None:
+        self._model = model
+        self._client = _judge_client()
 
     async def judge(
         self,
@@ -104,14 +125,12 @@ class GeminiGroundingJudge:
         self,
         cases: list[CitationGroundingCase],
     ) -> list[CitationGroundingDecision]:
-        model = self._models[min(self._attempt, len(self._models) - 1)]
-        self._attempt += 1
         user_payload = json.dumps(
             {"cases": [case.model_dump(mode="json") for case in cases]},
             separators=(",", ":"),
         )
         response = self._client.models.generate_content(
-            model=model,
+            model=self._model,
             contents=[
                 genai_types.Content(
                     role="user",
@@ -230,9 +249,10 @@ def repair_excerpts(answer: GroundedAnswer, registry: TurnRegistry) -> GroundedA
         passage = registry.passages_by_chunk_id.get(citation.chunk_id)
         if passage is not None:
             excerpt = _normalized(citation.excerpt)
-            if not excerpt or excerpt not in _normalized(passage.text):
+            shown = compact_tables(passage.text)
+            if not excerpt or excerpt not in _normalized(shown):
                 citation = citation.model_copy(
-                    update={"excerpt": passage.text.strip()[:300]}
+                    update={"excerpt": shown.strip()[:300]}
                 )
         citations.append(citation)
     return answer.model_copy(update={"citations": citations})
@@ -350,13 +370,15 @@ class GroundingValidator:
                     citation_index=citation.citation_index,
                     answer=answer.answer,
                     excerpt=citation.excerpt,
-                    source_text=passage.text,
+                    source_text=compact_tables(passage.text),
                 )
             )
 
         try:
-            judge = self._judge or GeminiGroundingJudge()
-            decisions = await _judge_with_retry(judge, cases)
+            if self._judge is None:
+                decisions = await _hedged_judge(cases)
+            else:
+                decisions = await _judge_with_retry(self._judge, cases)
         except Exception as exc:
             return ValidationResult(
                 ok=False,

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 from sqlalchemy import and_, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 
 from app.config import settings
 from app.database.models import DocumentChunk, SourceDocument
@@ -20,6 +20,28 @@ from app.retrieval.queries import full_text_search, semantic_search
 from app.retrieval.types import RankedChunkHit, RetrievedPassage, SearchFilters
 
 log = logging.getLogger(__name__)
+
+# A plain joinedload would also send each chunk's vector and the full text of its filing:
+# about 10 MB for one question. Load only what a passage shows.
+PASSAGE_COLUMNS = (
+    load_only(
+        DocumentChunk.document_id,
+        DocumentChunk.chunk_index,
+        DocumentChunk.text,
+        DocumentChunk.page,
+        DocumentChunk.section,
+        raiseload=True,
+    ),
+    joinedload(DocumentChunk.document).load_only(
+        SourceDocument.ticker,
+        SourceDocument.company_name,
+        SourceDocument.form,
+        SourceDocument.filing_date,
+        SourceDocument.fiscal_year,
+        SourceDocument.accession_number,
+        raiseload=True,
+    ),
+)
 
 
 class DocumentRetriever:
@@ -129,7 +151,7 @@ def _hydrate_passages(
     # Fetch all anchor chunks with their documents in one query
     anchor_rows = session.scalars(
         select(DocumentChunk)
-        .options(joinedload(DocumentChunk.document))
+        .options(*PASSAGE_COLUMNS)
         .where(DocumentChunk.id.in_(fused_ids))
     ).all()
 
@@ -166,7 +188,7 @@ def _hydrate_passages(
     if neighbor_clauses:
         neighbor_rows = session.scalars(
             select(DocumentChunk)
-            .options(joinedload(DocumentChunk.document))
+            .options(*PASSAGE_COLUMNS)
             .where(or_(*neighbor_clauses))
             .order_by(DocumentChunk.document_id, DocumentChunk.chunk_index)
         ).all()

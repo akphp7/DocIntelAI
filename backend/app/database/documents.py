@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, defer, joinedload
 
 from app.database.models import DocumentChunk, SourceDocument
 
@@ -19,7 +19,7 @@ def get_chunks_by_ids(
 
     rows = session.scalars(
         select(DocumentChunk)
-        .options(joinedload(DocumentChunk.document))
+        .options(joinedload(DocumentChunk.document).defer(SourceDocument.markdown_content), defer(DocumentChunk.embedding), defer(DocumentChunk.chunk_metadata))
         .where(DocumentChunk.id.in_(chunk_ids))
     ).all()
     return {row.id: row for row in rows}
@@ -31,7 +31,7 @@ def get_chunk_with_document(
 ) -> tuple[DocumentChunk, SourceDocument] | None:
     chunk = session.scalar(
         select(DocumentChunk)
-        .options(joinedload(DocumentChunk.document))
+        .options(joinedload(DocumentChunk.document).defer(SourceDocument.markdown_content), defer(DocumentChunk.embedding), defer(DocumentChunk.chunk_metadata))
         .where(DocumentChunk.id == chunk_id)
     )
     if chunk is None or chunk.document is None:
@@ -76,7 +76,7 @@ def get_chunk_context(
 ) -> list[DocumentChunk] | None:
     anchor = session.scalar(
         select(DocumentChunk)
-        .options(joinedload(DocumentChunk.document))
+        .options(joinedload(DocumentChunk.document).defer(SourceDocument.markdown_content), defer(DocumentChunk.embedding), defer(DocumentChunk.chunk_metadata))
         .where(DocumentChunk.id == chunk_id)
     )
     if anchor is None:
@@ -87,7 +87,7 @@ def get_chunk_context(
     return list(
         session.scalars(
             select(DocumentChunk)
-            .options(joinedload(DocumentChunk.document))
+            .options(joinedload(DocumentChunk.document).defer(SourceDocument.markdown_content), defer(DocumentChunk.embedding), defer(DocumentChunk.chunk_metadata))
             .where(
                 DocumentChunk.document_id == anchor.document_id,
                 DocumentChunk.chunk_index >= min_index,
