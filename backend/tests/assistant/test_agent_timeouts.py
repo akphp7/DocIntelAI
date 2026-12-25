@@ -77,6 +77,6 @@ async def test_question_fails_quickly_when_every_model_is_stuck(monkeypatch) -> 
         agent_module, "get_models", lambda: [FunctionModel(_stuck), FunctionModel(_stuck)]
     )
     started = time.perf_counter()
-    with pytest.raises(RuntimeError, match="All models failed"):
+    with pytest.raises(RuntimeError, match="Every attempt failed"):
         await agent_module.answer_question("How did Azure grow in 2024?", _deps())
     assert time.perf_counter() - started < 5

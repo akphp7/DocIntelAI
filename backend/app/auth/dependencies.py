@@ -7,13 +7,14 @@ from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from supabase import acreate_client
+from supabase import AsyncClient, acreate_client
 from supabase.lib.client_options import AsyncClientOptions
 from supabase_auth.errors import AuthApiError
 
 from app.config import settings
 
 _bearer = HTTPBearer(auto_error=False)
+_client: AsyncClient | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,17 +44,25 @@ async def get_access_token(
     return token
 
 
+async def _auth_client() -> AsyncClient:
+    """One shared client: building one per request is slow on a small server.
+
+    It holds no session; every call passes the visitor's own token.
+    """
+    global _client
+    if _client is None:
+        _client = await acreate_client(
+            settings.supabase_url,
+            settings.supabase_anon_key,
+            options=AsyncClientOptions(auto_refresh_token=False, persist_session=False),
+        )
+    return _client
+
+
 async def get_current_user(
     access_token: str = Depends(get_access_token),
 ) -> CurrentUser:
-    client = await acreate_client(
-        settings.supabase_url,
-        settings.supabase_anon_key,
-        options=AsyncClientOptions(
-            auto_refresh_token=False,
-            persist_session=False,
-        ),
-    )
+    client = await _auth_client()
 
     try:
         response = await client.auth.get_user(jwt=access_token)

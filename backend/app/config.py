@@ -28,12 +28,15 @@ class Settings(BaseSettings):
     agent_timeout_seconds: float = 30
     prefetch_timeout_seconds: float = 25
     judge_timeout_seconds: float = 20
+    # If a model has not answered by then, ask the other one as well.
+    agent_hedge_seconds: float = 8
+    judge_hedge_seconds: float = 5
 
     gemini_agent_request_limit: int = 6
     gemini_agent_temperature: float = 0.0
 
     retrieval_candidate_k: int = 30
-    retrieval_top_k: int = 5
+    retrieval_top_k: int = 8
     retrieval_rrf_k: int = 60
     retrieval_neighbor_radius: int = 1
     retrieval_fts_config: str = "english"

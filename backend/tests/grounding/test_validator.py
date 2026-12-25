@@ -12,7 +12,7 @@ from app.grounding.validator import (
     prune_unreferenced_citations,
     reindex_citations,
 )
-from app.retrieval.types import RetrievedPassage
+from app.retrieval.types import compact_tables, RetrievedPassage
 
 
 def _passage(text: str = "Services revenue grew 12% year over year.") -> RetrievedPassage:
@@ -176,7 +176,7 @@ def test_table_claim_passes_when_judge_finds_support() -> None:
     assert result.ok
     assert len(judge.calls) == 1
     assert judge.calls[0][0].answer == answer.answer
-    assert judge.calls[0][0].source_text == passage.text
+    assert judge.calls[0][0].source_text == compact_tables(passage.text)
 
 
 def test_judge_error_fails_closed() -> None:

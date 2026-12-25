@@ -6,7 +6,8 @@
   "year": 2025,
   "evidence": "416,161",
   "millions": 416161,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 2,
@@ -15,7 +16,8 @@
   "year": 2025,
   "evidence": "34,550",
   "millions": 34550,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 3,
@@ -24,7 +26,8 @@
   "year": 2024,
   "evidence": "201,183",
   "millions": 201183,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 4,
@@ -33,7 +36,8 @@
   "year": 2024,
   "evidence": "96,169",
   "millions": 96169,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 5,
@@ -44,7 +48,8 @@
   "any_of": [
    "46.2"
   ],
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 6,
@@ -53,7 +58,8 @@
   "year": 2025,
   "evidence": "716,924",
   "millions": 716924,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 7,
@@ -62,7 +68,8 @@
   "year": 2024,
   "evidence": "39,834",
   "millions": 39834,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 8,
@@ -71,7 +78,8 @@
   "year": 2024,
   "evidence": "56,214",
   "millions": 56214,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 9,
@@ -80,7 +88,8 @@
   "year": 2022,
   "evidence": "80,096",
   "millions": 80096,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 10,
@@ -89,7 +98,8 @@
   "year": 2021,
   "evidence": "33,364",
   "millions": 33364,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 11,
@@ -98,7 +108,8 @@
   "year": 2025,
   "evidence": "402,836",
   "millions": 402836,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 12,
@@ -107,7 +118,8 @@
   "year": 2025,
   "evidence": "58,705",
   "millions": 58705,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 13,
@@ -116,7 +128,8 @@
   "year": 2024,
   "evidence": "6,112",
   "millions": 6112,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 14,
@@ -125,7 +138,8 @@
   "year": 2024,
   "evidence": "36,147",
   "millions": 36147,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 15,
@@ -134,7 +148,8 @@
   "year": 2024,
   "evidence": "49,326",
   "millions": 49326,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 16,
@@ -143,7 +158,8 @@
   "year": 2021,
   "evidence": "76,033",
   "millions": 76033,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 17,
@@ -152,7 +168,8 @@
   "year": 2025,
   "evidence": "128,528",
   "millions": 128528,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 18,
@@ -161,7 +178,8 @@
   "year": 2024,
   "evidence": "29,510",
   "millions": 29510,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 19,
@@ -172,7 +190,8 @@
   "any_of": [
    "Activision"
   ],
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 20,
@@ -181,7 +200,8 @@
   "year": 2025,
   "evidence": "130,497",
   "millions": 130497,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 21,
@@ -190,7 +210,8 @@
   "year": 2025,
   "evidence": "115,186",
   "millions": 115186,
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 22,
@@ -202,7 +223,8 @@
    "TSMC",
    "Taiwan Semiconductor"
   ],
-  "style": "direct"
+  "style": "direct",
+  "set": "first"
  },
  {
   "id": 23,
@@ -211,7 +233,8 @@
   "year": 2025,
   "evidence": "112,010",
   "millions": 112010,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 24,
@@ -220,7 +243,8 @@
   "year": 2024,
   "evidence": "164,000",
   "count": 164000,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 25,
@@ -229,7 +253,8 @@
   "year": 2023,
   "evidence": "90,757",
   "millions": 90757,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 26,
@@ -238,7 +263,8 @@
   "year": 2024,
   "evidence": "115,877",
   "millions": 115877,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 27,
@@ -247,7 +273,8 @@
   "year": 2022,
   "evidence": "29,243",
   "millions": 29243,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 28,
@@ -256,7 +283,8 @@
   "year": 2024,
   "evidence": "183,323",
   "count": 183323,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 29,
@@ -265,7 +293,8 @@
   "year": 2024,
   "evidence": "52,535",
   "millions": 52535,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 30,
@@ -274,7 +303,8 @@
   "year": 2025,
   "evidence": "228,000",
   "count": 228000,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 31,
@@ -283,7 +313,8 @@
   "year": 2024,
   "evidence": "88,136",
   "millions": 88136,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 32,
@@ -292,46 +323,155 @@
   "year": 2025,
   "evidence": "11,350",
   "millions": 11350,
-  "style": "reworded"
+  "style": "reworded",
+  "set": "first"
  },
  {
   "id": 33,
   "question": "What was Tesla's revenue in 2024?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 34,
   "question": "What was Apple's revenue in 2012?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 35,
   "question": "What is Microsoft's stock price right now?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 36,
   "question": "Exactly how many H100 chips did NVIDIA ship in fiscal 2025?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 37,
   "question": "What will Amazon's revenue be in 2030?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 38,
   "question": "What did Tim Cook say on Apple's fourth quarter 2024 earnings call?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 39,
   "question": "What was Alphabet's employee attrition rate in 2024?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
  },
  {
   "id": 40,
   "question": "What salary does an average AWS engineer earn, according to Amazon's 2024 10-K?",
-  "style": "unanswerable"
+  "style": "unanswerable",
+  "set": "first"
+ },
+ {
+  "id": 41,
+  "question": "What was Microsoft's operating income in fiscal 2024?",
+  "ticker": "MSFT",
+  "year": 2024,
+  "evidence": "109,433",
+  "millions": 109433,
+  "style": "direct",
+  "set": "new"
+ },
+ {
+  "id": 42,
+  "question": "What was Apple's net income in fiscal 2024?",
+  "ticker": "AAPL",
+  "year": 2024,
+  "evidence": "93,736",
+  "millions": 93736,
+  "style": "direct",
+  "set": "new"
+ },
+ {
+  "id": 43,
+  "question": "What were Alphabet's consolidated revenues in 2023?",
+  "ticker": "GOOGL",
+  "year": 2023,
+  "evidence": "307,394",
+  "millions": 307394,
+  "style": "direct",
+  "set": "new"
+ },
+ {
+  "id": 44,
+  "question": "What were YouTube ads revenues in 2021?",
+  "ticker": "GOOGL",
+  "year": 2021,
+  "evidence": "28,845",
+  "millions": 28845,
+  "style": "direct",
+  "set": "new"
+ },
+ {
+  "id": 45,
+  "question": "What were Amazon's consolidated net sales in 2022?",
+  "ticker": "AMZN",
+  "year": 2022,
+  "evidence": "513,983",
+  "millions": 513983,
+  "style": "direct",
+  "set": "new"
+ },
+ {
+  "id": 46,
+  "question": "What was NVIDIA's net income in fiscal 2025?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "72,880",
+  "millions": 72880,
+  "style": "direct",
+  "set": "new"
+ },
+ {
+  "id": 47,
+  "question": "How much did Amazon's cloud unit sell in 2024?",
+  "ticker": "AMZN",
+  "year": 2024,
+  "evidence": "107,556",
+  "millions": 107556,
+  "style": "reworded",
+  "set": "new"
+ },
+ {
+  "id": 48,
+  "question": "How much profit was left for Alphabet in 2024 after taxes and all costs?",
+  "ticker": "GOOGL",
+  "year": 2024,
+  "evidence": "100,118",
+  "millions": 100118,
+  "style": "reworded",
+  "set": "new"
+ },
+ {
+  "id": 49,
+  "question": "How much did NVIDIA invest in developing new products in fiscal 2025?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "12,914",
+  "millions": 12914,
+  "style": "reworded",
+  "set": "new"
+ },
+ {
+  "id": 50,
+  "question": "How large was NVIDIA's workforce at the end of fiscal 2025?",
+  "ticker": "NVDA",
+  "year": 2025,
+  "evidence": "36,000",
+  "count": 36000,
+  "style": "reworded",
+  "set": "new"
  }
 ]
