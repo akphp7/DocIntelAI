@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from uuid import UUID
 
 from app.retrieval.types import SearchFilters
 
@@ -42,8 +44,41 @@ def find_years(text: str) -> list[int]:
     return sorted(years)
 
 
-def plan_searches(query: str, previous: str | None = None) -> list[PlannedSearch]:
-    """One search per named company. A follow-up inherits what it leaves out."""
+def plan_searches(
+    query: str,
+    previous: str | None = None,
+    document_ids: Sequence[UUID] | None = None,
+) -> list[PlannedSearch]:
+    """One search per named company. A follow-up inherits what it leaves out.
+
+    With a small selection and no company named, each chosen document gets its own search,
+    so one long filing cannot take every place in the results.
+    """
+    searches = _plan(query, previous)
+    if document_ids is None:
+        return searches
+    if (
+        len(searches) == 1
+        and 1 < len(document_ids) <= MAX_COMPANY_SEARCHES
+        and (searches[0].filters is None or searches[0].filters.ticker is None)
+    ):
+        return [
+            PlannedSearch(searches[0].text, SearchFilters(document_ids=[document_id]), top_k=3)
+            for document_id in document_ids
+        ]
+    return [
+        PlannedSearch(
+            search.text,
+            (search.filters or SearchFilters()).model_copy(
+                update={"document_ids": list(document_ids)}
+            ),
+            search.top_k,
+        )
+        for search in searches
+    ]
+
+
+def _plan(query: str, previous: str | None) -> list[PlannedSearch]:
     tickers = find_tickers(query)
     years = find_years(query)
     text = query

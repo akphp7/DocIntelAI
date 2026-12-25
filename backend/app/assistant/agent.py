@@ -54,7 +54,7 @@ def get_models() -> list[Model]:
 
 def _prefetch(query: str, previous: str | None, deps: DocumentAgentDeps) -> list[RetrievedPassage]:
     passages: dict = {}
-    for search in plan_searches(query, previous):
+    for search in plan_searches(query, previous, deps.document_ids):
         hits = deps.retriever.search(search.text, filters=search.filters, top_k=search.top_k)
         if not hits and search.filters and search.filters.fiscal_years:
             wider = search.filters.model_copy(update={"fiscal_years": None})

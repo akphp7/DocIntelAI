@@ -5,6 +5,7 @@ import type { UIMessage } from 'ai'
 
 import { ChatError } from '@/components/chat/ChatError'
 import { ChatInput } from '@/components/chat/ChatInput'
+import { ScopePicker } from '@/components/chat/ScopePicker'
 import { MessageList } from '@/components/chat/MessageList'
 import { SourcePassageSheet } from '@/components/chat/SourcePassageSheet'
 import { Loader } from '@/components/ui/loader'
@@ -12,7 +13,7 @@ import { useChatTransport } from '@/hooks/useChatTransport'
 import { useThreads } from '@/hooks/useThreads'
 import { classifyChatError } from '@/lib/chat-errors'
 import { getThreadMessages } from '@/lib/chat'
-import { type CitationPayload, type PipelineStatus as PipelineStatusState } from '@/lib/citations'
+import { scopeFromMessage, type CitationPayload, type PipelineStatus as PipelineStatusState } from '@/lib/citations'
 import { ApiError } from '@/lib/http'
 
 type ChatThreadViewProps = {
@@ -26,6 +27,13 @@ function ChatThreadView({ threadId, initialMessages }: ChatThreadViewProps) {
     const { refreshThreads } = useThreads()
     const [pipelineStatus, setPipelineStatus] = useState<PipelineStatusState | null>(null)
     const [selectedCitation, setSelectedCitation] = useState<CitationPayload | null>(null)
+    const launch = location.state as { initialPrompt?: string; documentIds?: string[] } | null
+    // A chat keeps its selection: it is stored with each question.
+    const [scope, setScope] = useState<string[]>(
+        () =>
+            launch?.documentIds ??
+            scopeFromMessage(initialMessages.findLast((message) => message.role === 'user')),
+    )
     const transport = useChatTransport(threadId, setPipelineStatus)
 
     const { messages, sendMessage, status, error, stop } = useChat({
@@ -38,14 +46,26 @@ function ChatThreadView({ threadId, initialMessages }: ChatThreadViewProps) {
         },
     })
 
-    function send(text: string) {
+    function send(text: string, documentIds: string[] = scope) {
         setPipelineStatus(null)
         setSelectedCitation(null)
-        void sendMessage({ text })
+        const scopePart = { type: 'data-scope' as const, data: { documentIds } }
+        void sendMessage(
+            {
+                role: 'user',
+                parts: [{ type: 'text', text }, ...(documentIds.length > 0 ? [scopePart] : [])],
+            },
+            { body: { documentIds } },
+        )
+    }
+
+    function searchAll(question: string) {
+        setScope([])
+        send(question, [])
     }
 
     // Auto-send a starter prompt forwarded from the empty page, once.
-    const initialPrompt = (location.state as { initialPrompt?: string } | null)?.initialPrompt
+    const initialPrompt = launch?.initialPrompt
     const sentInitial = useRef(false)
     useEffect(() => {
         if (!initialPrompt || sentInitial.current) return
@@ -63,7 +83,8 @@ function ChatThreadView({ threadId, initialMessages }: ChatThreadViewProps) {
                 pipelineStatus={pipelineStatus}
                 selectedCitationIndex={selectedCitation?.citationIndex ?? null}
                 onSelectCitation={setSelectedCitation}
-                onSendSuggestion={send}
+                onSendSuggestion={(text) => send(text)}
+                onSearchAll={searchAll}
             />
 
             {error ? (
@@ -72,7 +93,12 @@ function ChatThreadView({ threadId, initialMessages }: ChatThreadViewProps) {
                 </div>
             ) : null}
 
-            <ChatInput status={status} onSend={send} onStop={stop} />
+            <ChatInput
+                status={status}
+                onSend={(text) => send(text)}
+                onStop={stop}
+                scopeControl={<ScopePicker selected={scope} onChange={setScope} />}
+            />
 
             <SourcePassageSheet
                 citation={selectedCitation}

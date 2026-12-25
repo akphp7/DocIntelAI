@@ -36,12 +36,40 @@ from app.schemas.chat import (
     CitationContextResponse,
     CreateThreadRequest,
     MessageHistoryResponse,
+    ScopePart,
+    ScopePayload,
     StreamRequest,
     ThreadListResponse,
     ThreadResponse,
 )
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+def _selected_filings(
+    wanted: list[uuid.UUID], library: list[LibraryFiling] | None
+) -> list[LibraryFiling] | None:
+    """The filings to search, or None for all of them.
+
+    A selection is never silently widened: if it cannot be honoured, the request fails.
+    """
+    if not wanted:
+        return None
+    if library is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Your document selection could not be checked. Please try again.",
+        )
+    ids = set(wanted)
+    selected = [filing for filing in library if filing.id in ids and filing.usable]
+    if not selected:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The selected documents are no longer available. Please choose again.",
+        )
+    if len(selected) == sum(filing.usable for filing in library):
+        return None
+    return selected
 
 
 async def _library_or_none() -> list[LibraryFiling] | None:
@@ -180,9 +208,19 @@ async def post_stream(
 
     question = text_from_parts(user_message.parts)
     library = await _library_or_none()
+    selected = _selected_filings(body.document_ids, library)
+    document_ids = [f.id for f in selected] if selected is not None else None
+    if document_ids is not None:
+        scope = ScopePart(data=ScopePayload(document_ids=document_ids))
+        user_message = user_message.model_copy(
+            update={"parts": [*user_message.parts, scope]}
+        )
     if library:
         route = route_message(
-            question, library, previous_question=previous_question(history)
+            question,
+            library,
+            previous_question=previous_question(history),
+            selected=selected,
         )
         if route.kind == "reply":
             return StreamingResponse(
@@ -207,7 +245,7 @@ async def post_stream(
                 media_type="text/event-stream",
             )
 
-    if not history:
+    if not history and document_ids is None:
         saved = await find_saved_answer(client, question)
         if saved is not None:
             return StreamingResponse(
@@ -232,7 +270,8 @@ async def post_stream(
             thread_title=thread.title,
             retriever=retriever,
             history=history,
-            coverage=coverage_lines(library) if library else "",
+            coverage=coverage_lines(selected or library or []),
+            document_ids=document_ids,
         ),
         media_type="text/event-stream",
     )

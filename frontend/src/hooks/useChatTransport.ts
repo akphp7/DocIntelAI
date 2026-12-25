@@ -56,16 +56,22 @@ export function useChatTransport(
                     const token = await getAccessToken()
                     return token ? { Authorization: `Bearer ${token}` } : {}
                 },
-                prepareSendMessagesRequest: ({ messages }) => {
+                prepareSendMessagesRequest: ({ messages, body }) => {
                     const sanitizedMessages = messages.map((msg) => {
                         if (!msg.parts) return msg
                         return {
                             ...msg,
-                            parts: msg.parts.filter((part) => part.type !== 'data-status'),
+                            parts: msg.parts.filter(
+                                (part) => part.type !== 'data-status' && part.type !== 'data-scope',
+                            ),
                         }
                     })
                     return {
-                        body: { threadId, messages: sanitizedMessages },
+                        body: {
+                            threadId,
+                            messages: sanitizedMessages,
+                            documentIds: body?.documentIds ?? [],
+                        },
                     }
                 },
                 fetch: async (input, init) => {

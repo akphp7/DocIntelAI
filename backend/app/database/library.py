@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -24,6 +25,7 @@ _cache: tuple[float, list[LibraryFiling]] | None = None
 
 @dataclass(frozen=True, slots=True)
 class LibraryFiling:
+    id: UUID
     ticker: str
     company_name: str
     form: str
@@ -56,6 +58,7 @@ def _query(session: Session) -> list[LibraryFiling]:
     )
     rows = session.execute(
         select(
+            SourceDocument.id,
             SourceDocument.ticker,
             SourceDocument.company_name,
             SourceDocument.form,
@@ -70,6 +73,7 @@ def _query(session: Session) -> list[LibraryFiling]:
     ).all()
     return [
         LibraryFiling(
+            id=row.id,
             ticker=row.ticker,
             company_name=row.company_name or row.ticker,
             form=row.form,

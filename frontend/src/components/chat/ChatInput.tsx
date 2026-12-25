@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ChatStatus } from 'ai'
 import { ArrowUp, Square } from 'lucide-react'
 
@@ -14,9 +14,10 @@ type ChatInputProps = {
     status: ChatStatus
     onSend: (text: string) => void
     onStop: () => void
+    scopeControl?: ReactNode
 }
 
-export function ChatInput({ status, onSend, onStop }: ChatInputProps) {
+export function ChatInput({ status, onSend, onStop, scopeControl }: ChatInputProps) {
     const [input, setInput] = useState('')
     const isBusy = status === 'submitted' || status === 'streaming'
 
@@ -38,7 +39,8 @@ export function ChatInput({ status, onSend, onStop }: ChatInputProps) {
                     className="rounded-2xl"
                 >
                     <PromptInputTextarea placeholder="Ask about SEC filings…" />
-                    <PromptInputActions className="justify-end pt-1">
+                    <PromptInputActions className="justify-between gap-2 pt-1">
+                        <div className="min-w-0">{scopeControl}</div>
                         {isBusy ? (
                             <PromptInputAction tooltip="Stop">
                                 <Button type="button" size="icon" className="rounded-full" onClick={onStop}>

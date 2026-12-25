@@ -3,6 +3,7 @@ import { api } from '@/lib/api'
 export type FilingStatus = 'ready' | 'adding' | 'not_loaded'
 
 export type Filing = {
+    id: string
     ticker: string
     companyName: string
     form: string

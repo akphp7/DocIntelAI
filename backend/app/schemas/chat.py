@@ -68,7 +68,20 @@ class StatusPart(BaseModel):
     data: StatusPayload
 
 
-MessagePart = Annotated[TextPart | CitationPart | StatusPart, Field(discriminator="type")]
+class ScopePayload(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    document_ids: list[uuid.UUID] = Field(alias="documentIds")
+
+
+class ScopePart(BaseModel):
+    """Which documents a question was limited to. Saved with the user's message."""
+
+    type: Literal["data-scope"] = "data-scope"
+    data: ScopePayload
+
+
+MessagePart = Annotated[TextPart | CitationPart | StatusPart | ScopePart, Field(discriminator="type")]
 
 
 class UIMessage(BaseModel):
@@ -103,6 +116,9 @@ class StreamRequest(BaseModel):
 
     thread_id: uuid.UUID = Field(validation_alias="threadId")
     messages: list[UIMessage]
+    document_ids: list[uuid.UUID] = Field(
+        default_factory=list, validation_alias="documentIds", max_length=200
+    )
 
 
 def thread_row_to_response(row: dict[str, Any]) -> ThreadResponse:

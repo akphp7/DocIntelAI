@@ -36,6 +36,8 @@ class DocumentAgentDeps:
     user_id: UUID
     on_status: StatusCallback | None = None
     search_count: int = 0
+    # Set when the user limited this question to chosen documents.
+    document_ids: list[UUID] | None = None
 
     def emit_status(self, stage: str, message: str) -> None:
         if self.on_status is not None:
