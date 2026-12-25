@@ -64,16 +64,7 @@ def semantic_search(
     filters: SearchFilters | None = None,
 ) -> list[RankedChunkHit]:
     filter_clause = _build_filters(filters)
-    sql = f"""
-        SELECT dc.id,
-               1 - (dc.embedding <=> CAST(:query_vec AS vector)) AS score
-        FROM document_chunks dc
-        JOIN source_documents sd ON sd.id = dc.document_id
-        WHERE dc.embedding IS NOT NULL
-        {filter_clause.sql}
-        ORDER BY dc.embedding <=> CAST(:query_vec AS vector)
-        LIMIT :limit
-    """
+    sql = _semantic_sql_template(filter_clause)
     params: dict[str, object] = {
         "query_vec": _vector_literal(query_vec),
         "limit": limit,
@@ -115,6 +106,12 @@ def build_full_text_search_sql(filters: SearchFilters | None = None) -> str:
 
 
 def _semantic_sql_template(filter_clause: _FilterClause) -> str:
+    # HNSW looks at a fixed number of nearest chunks and filters afterwards, so a company
+    # filter can leave too few results. With a filter only a few hundred to a few thousand
+    # chunks remain, so compare them all: "+ 0" stops Postgres from using the index.
+    distance = "dc.embedding <=> CAST(:query_vec AS vector)"
+    if filter_clause.sql:
+        distance = f"({distance}) + 0"
     return f"""
         SELECT dc.id,
                1 - (dc.embedding <=> CAST(:query_vec AS vector)) AS score
@@ -122,7 +119,7 @@ def _semantic_sql_template(filter_clause: _FilterClause) -> str:
         JOIN source_documents sd ON sd.id = dc.document_id
         WHERE dc.embedding IS NOT NULL
         {filter_clause.sql}
-        ORDER BY dc.embedding <=> CAST(:query_vec AS vector)
+        ORDER BY {distance}
         LIMIT :limit
     """
 
