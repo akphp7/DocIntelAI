@@ -9,6 +9,11 @@ from app.api.chat import router as chat_router
 from app.config import settings
 from app.database.session import get_session
 
+# Show timings of each step in the server log; the HTTP client itself is too chatty.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(name)s %(message)s")
+for noisy in ("httpx", "httpcore", "google_genai", "hpack"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
+
 app = FastAPI(title="DocIntelAI")
 app.include_router(auth_router)
 app.include_router(chat_router)

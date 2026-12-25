@@ -10,7 +10,7 @@ from supabase import AsyncClient
 
 from app.assistant.deps import TurnRegistry
 from app.assistant.outputs import GroundedAnswer
-from app.chat.messages import build_assistant_message
+from app.chat.messages import build_assistant_message, text_from_parts
 from app.database.chats import append_grounded_turn
 from app.grounding.validator import ValidationResult
 from app.schemas.chat import CitationPart, StatusPart, StatusPayload, UIMessage
@@ -116,5 +116,32 @@ async def stream_grounded_turn_and_persist(
             thread_id=thread_id,
             user_message=user_message,
             assistant_message=assistant_message,
+            thread_title=thread_title,
+        )
+
+
+async def stream_saved_answer(
+    *,
+    client: AsyncClient,
+    thread_id: uuid.UUID,
+    user_message: UIMessage,
+    thread_title: str,
+    saved: UIMessage,
+) -> AsyncIterator[str]:
+    message_id = str(saved.id)
+    try:
+        yield _sse_event({"type": "start", "messageId": message_id})
+        async for event in _text_events(text_from_parts(saved.parts), message_id=message_id):
+            yield event
+        citations = [part for part in saved.parts if isinstance(part, CitationPart)]
+        async for event in _citation_events(citations):
+            yield event
+        yield _sse_event({"type": "finish"})
+    finally:
+        await append_grounded_turn(
+            client,
+            thread_id=thread_id,
+            user_message=user_message,
+            assistant_message=saved,
             thread_title=thread_title,
         )

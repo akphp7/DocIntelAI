@@ -37,7 +37,7 @@ def test_build_semantic_search_sql_with_filters() -> None:
 def test_build_full_text_search_sql_with_filters() -> None:
     sql = build_full_text_search_sql(SearchFilters(ticker="NVDA"))
     assert "plainto_tsquery('english', :query_text)" in sql
-    assert "dc.search_vector @@ query" in sql
+    assert "dc.search_vector @@ q.any_word" in sql
     assert "sd.ticker = :ticker" in sql
 
 

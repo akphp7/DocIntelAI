@@ -163,3 +163,46 @@ async def test_append_grounded_turn_includes_ids_for_citation_rows() -> None:
     assert len(citation_rows) == 1
     assert uuid.UUID(citation_rows[0]["id"])
     assert citation_rows[0]["message_id"] == str(assistant_message_id)
+
+
+async def test_saved_answer_is_reused_with_a_new_id() -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, MagicMock
+
+    from app.database.chats import find_saved_answer
+
+    citation = {
+        "type": "data-citation",
+        "data": {
+            "citationIndex": 1, "chunkId": str(uuid.uuid4()), "excerpt": "x",
+            "ticker": "GOOGL", "form": "10-K", "filingDate": "2025-02-05",
+        },
+    }
+    row = {
+        "id": str(uuid.uuid4()), "role": "assistant", "content": "A [1]", "sequence": 1,
+        "parts": [{"type": "text", "text": "A [1]"}, citation],
+    }
+    table = MagicMock()
+    for name in ("select", "eq", "order", "limit", "in_"):
+        getattr(table, name).return_value = table
+    table.execute = AsyncMock(
+        side_effect=[SimpleNamespace(data=[{"thread_id": "t"}]), SimpleNamespace(data=[row])]
+    )
+    client = MagicMock()
+    client.table.return_value = table
+
+    saved = await find_saved_answer(client, "Q?")
+
+    assert saved is not None
+    assert saved.id != row["id"]
+    assert len(saved.parts) == 2
+
+
+async def test_saved_answer_lookup_failure_is_ignored() -> None:
+    from unittest.mock import MagicMock
+
+    from app.database.chats import find_saved_answer
+
+    client = MagicMock()
+    client.table.side_effect = RuntimeError("database down")
+    assert await find_saved_answer(client, "Q?") is None

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 
 from supabase import AsyncClient
 
-from app.assistant.agent import run_document_agent
+from app.assistant.agent import answer_question
 from app.assistant.deps import DocumentAgentDeps, TurnRegistry
 from app.assistant.outputs import GroundedAnswer
 from app.auth.dependencies import CurrentUser
@@ -51,6 +52,13 @@ def query_with_history(query: str, history: Sequence[UIMessage]) -> str:
         + "\n".join(lines)
         + f"\n\nCurrent question: {query}"
     )
+
+
+def _previous_question(history: Sequence[UIMessage]) -> str | None:
+    for message in reversed(history):
+        if message.role == "user":
+            return text_from_parts(message.parts).strip() or None
+    return None
 
 
 async def _yield_status_updates(
@@ -102,19 +110,29 @@ async def run_turn(
         return
 
     agent_task = asyncio.create_task(
-        asyncio.to_thread(run_document_agent, query_with_history(query, history), deps)
+        answer_question(
+            query_with_history(query, history),
+            deps,
+            search_query=query,
+            previous_question=_previous_question(history),
+        )
     )
 
-    async for event in stream_status("analyzing", "Analyzing your question…"):
-        yield event
+    try:
+        async for event in stream_status("analyzing", "Analyzing your question…"):
+            yield event
 
-    async for event in _yield_status_updates(status_queue, agent_task):
-        yield event
+        async for event in _yield_status_updates(status_queue, agent_task):
+            yield event
+    finally:
+        # The visitor closed the page or pressed stop: do not keep using quota.
+        if not agent_task.done():
+            agent_task.cancel()
 
     try:
         grounded = await agent_task
     except Exception:
-        log.exception("Agent run failed")
+        log.error("Agent run failed: every model timed out or returned an error")
         async for event in stream_error(SERVICE_BUSY_MESSAGE):
             yield event
         return
@@ -132,7 +150,9 @@ async def run_turn(
     async for event in stream_status("verifying", "Verifying citations…"):
         yield event
 
+    started = time.perf_counter()
     validation = await validation_task
+    log.info("check done ok=%s in %.1fs", validation.ok, time.perf_counter() - started)
     if not validation.ok:
         log.warning("Validation failed: %s", validation.error)
 

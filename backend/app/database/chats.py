@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -19,6 +20,8 @@ from app.chat.messages import (
 )
 from app.database.supabase import get_service_role_client
 from app.schemas.chat import CitationPart, CitationPayload, ThreadResponse, UIMessage, thread_row_to_response
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +196,49 @@ async def load_messages(client: AsyncClient, thread_id: uuid.UUID) -> list[UIMes
         hydrated.append(UIMessage(id=message.id, role=message.role, parts=parts))
 
     return hydrated
+
+
+async def find_saved_answer(client: AsyncClient, question: str) -> UIMessage | None:
+    """Saved answer for this question, or None. A lookup problem never blocks the question."""
+    try:
+        return await _lookup_saved_answer(client, question)
+    except Exception:
+        log.exception("Saved answer lookup failed")
+        return None
+
+
+async def _lookup_saved_answer(client: AsyncClient, question: str) -> UIMessage | None:
+    """Reuse this user's earlier verified answer to the same opening question.
+
+    Only verified answers are ever stored. On the shared demo account this makes the
+    sample questions instant and saves AI quota.
+    """
+    asked = await (
+        client.table("chat_messages")
+        .select("thread_id")
+        .eq("role", "user")
+        .eq("sequence", 0)
+        .eq("content", question)
+        .order("created_at", desc=True)
+        .limit(5)
+        .execute()
+    )
+    thread_ids = [row["thread_id"] for row in asked.data]
+    if not thread_ids:
+        return None
+    answers = await (
+        client.table("chat_messages")
+        .select("id,role,content,parts,sequence")
+        .in_("thread_id", thread_ids)
+        .eq("role", "assistant")
+        .eq("sequence", 1)
+        .execute()
+    )
+    for row in answers.data:
+        message = row_to_ui_message(row)
+        if any(isinstance(part, CitationPart) for part in message.parts):
+            return message.model_copy(update={"id": str(uuid.uuid4())})
+    return None
 
 
 async def get_next_sequence(client: AsyncClient, thread_id: uuid.UUID) -> int:

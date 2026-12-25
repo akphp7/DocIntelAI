@@ -153,7 +153,7 @@ async def search_filings(
 ) -> str:
     """Search SEC filings with hybrid retrieval. Optional filters: ticker, form, fiscal_years (comma-separated)."""
     ctx.deps.search_count += 1
-    if ctx.deps.search_count > 3:
+    if ctx.deps.search_count > 2:
         return (
             "Search limit reached. Please synthesize the final answer using the "
             "passages already retrieved. Do not call this tool again."

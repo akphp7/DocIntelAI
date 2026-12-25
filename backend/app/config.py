@@ -22,7 +22,14 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "gemini-embedding-2"
     gemini_embedding_dimensions: int = 768
 
-    gemini_agent_request_limit: int = 30
+    # Used when the main model is slow, down, or out of quota (separate free quota).
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    # Never let one stuck AI call block a question. Seconds per attempt.
+    agent_timeout_seconds: float = 30
+    prefetch_timeout_seconds: float = 25
+    judge_timeout_seconds: float = 20
+
+    gemini_agent_request_limit: int = 6
     gemini_agent_temperature: float = 0.0
 
     retrieval_candidate_k: int = 30
@@ -30,6 +37,8 @@ class Settings(BaseSettings):
     retrieval_rrf_k: int = 60
     retrieval_neighbor_radius: int = 1
     retrieval_fts_config: str = "english"
+    # Off: keywords are picked in code, which saves one AI call per search.
+    retrieval_fts_keyword_use_llm: bool = False
     retrieval_fts_keyword_model: str = "gemini-3.1-flash-lite"
     retrieval_fts_keyword_min: int = 3
     retrieval_fts_keyword_max: int = 5

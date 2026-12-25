@@ -29,7 +29,6 @@ _FILLER_WORDS = frozenset(
         "describes",
         "described",
         "did",
-        "do",
         "for",
         "from",
         "how",
@@ -46,6 +45,28 @@ _FILLER_WORDS = frozenset(
         "this",
         "to",
         "was",
+        "were",
+        "does",
+        "do",
+        "has",
+        "have",
+        "about",
+        "during",
+        "compare",
+        "disclose",
+        "discloses",
+        "say",
+        "fiscal",
+        "year",
+        "years",
+        "fy",
+        "10-k",
+        "10-ks",
+        "sec",
+        "filing",
+        "filings",
+        "companies",
+        "company",
         "way",
         "what",
         "when",
@@ -115,7 +136,10 @@ _client_instance: genai.Client | None = None
 def _client() -> genai.Client:
     global _client_instance
     if _client_instance is None:
-        _client_instance = genai.Client(api_key=settings.gemini_api_key)
+        _client_instance = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=10_000),
+        )
     return _client_instance
 
 
@@ -141,10 +165,11 @@ def _normalize_terms(terms: list[str]) -> list[str]:
 def _is_company_token(token: str, filters: SearchFilters | None) -> bool:
     if filters is None or filters.ticker is None:
         return False
-    prefix = _TICKER_COMPANY_PREFIXES.get(filters.ticker)
-    if prefix is None:
+    if filters.ticker not in _TICKER_COMPANY_PREFIXES:
         return False
-    return token.casefold().startswith(prefix)
+    # The filter already picks the company, so any company name only wastes a word.
+    lowered = token.casefold()
+    return lowered == "alphabet" or lowered.startswith(tuple(_TICKER_COMPANY_PREFIXES.values()))
 
 
 def _phrases_in_query(query: str) -> list[str]:
@@ -222,10 +247,12 @@ def _flatten_term_list(terms: list[str]) -> list[str]:
 
 
 def _deterministic_fallback(query: str, *, filters: SearchFilters | None) -> str:
-    tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9\-/]*", query)
+    tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9\-/]*", query.replace("'s", "").replace("’s", "").replace("R&D", "research development"))
     kept: list[str] = []
     for token in tokens:
-        if token.casefold() in _FILLER_WORDS:
+        if len(token) < 2 or token.casefold() in _FILLER_WORDS:
+            continue
+        if filters is not None and filters.fiscal_years and re.fullmatch(r"20\d{2}", token):
             continue
         if _is_company_token(token, filters):
             continue
@@ -257,6 +284,9 @@ def extract_fts_keywords(
 
     if _token_count(stripped) <= settings.retrieval_fts_keyword_fast_path_tokens:
         return stripped
+
+    if not settings.retrieval_fts_keyword_use_llm:
+        return _deterministic_fallback(stripped, filters=filters)
 
     try:
         response = _client().models.generate_content(
