@@ -85,6 +85,8 @@ async def run_turn(
     try:
         grounded = await agent_task
     except Exception as exc:
+        traceback.print_exc()
+        print(f"[AGENT FAILED] {exc}", flush=True)
         async for event in stream_error(f"Assistant run failed: {exc}"):
             yield event
         return

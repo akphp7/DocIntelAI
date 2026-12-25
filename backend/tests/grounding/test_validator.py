@@ -8,7 +8,9 @@ from app.grounding.validator import (
     CitationGroundingCase,
     CitationGroundingDecision,
     GroundingValidator,
+    fix_uuid_citations,
     prune_unreferenced_citations,
+    reindex_citations,
 )
 from app.retrieval.types import RetrievedPassage
 
@@ -250,3 +252,51 @@ def test_prune_unreferenced_citations_removes_extra_metadata() -> None:
 
     assert [citation.citation_index for citation in pruned.citations] == [1]
     assert _validate(pruned, registry).ok
+
+
+def test_fix_uuid_citations_handles_comma_separated_and_unmapped_uuids() -> None:
+    p1 = _passage("Cloud revenue reached $33.1B in 2023.")
+    p2 = _passage("Cloud revenue reached $43.2B in 2024.")
+    unmapped = uuid.uuid4()
+    answer = GroundedAnswer(
+        answer=(
+            f"Revenue grew [{p1.chunk_id}, {p2.chunk_id}]. "
+            f"Operating income improved [1]. "
+            f"Extra unmapped ref [{unmapped}]."
+        ),
+        citations=[
+            Citation(
+                citation_index=1,
+                chunk_id=p1.chunk_id,
+                excerpt="Cloud revenue reached $33.1B in 2023.",
+            ),
+            Citation(
+                citation_index=2,
+                chunk_id=p2.chunk_id,
+                excerpt="Cloud revenue reached $43.2B in 2024.",
+            ),
+        ],
+    )
+
+    fixed = reindex_citations(fix_uuid_citations(answer))
+
+    assert fixed.answer == (
+        "Revenue grew [1][2]. Operating income improved [1]. Extra unmapped ref."
+    )
+    assert [c.citation_index for c in fixed.citations] == [1, 2]
+
+
+def test_fix_uuid_citations_splits_comma_separated_integers() -> None:
+    p1 = _passage("First passage.")
+    p2 = _passage("Second passage.")
+    answer = GroundedAnswer(
+        answer="Both filings confirm this [1, 2].",
+        citations=[
+            Citation(citation_index=1, chunk_id=p1.chunk_id, excerpt="First passage."),
+            Citation(citation_index=2, chunk_id=p2.chunk_id, excerpt="Second passage."),
+        ],
+    )
+
+    fixed = fix_uuid_citations(answer)
+
+    assert fixed.answer == "Both filings confirm this [1][2]."

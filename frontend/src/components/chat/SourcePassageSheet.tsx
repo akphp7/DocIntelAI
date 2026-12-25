@@ -169,21 +169,25 @@ type SourcePassageSheetProps = {
 
 export function SourcePassageSheet({ citation, onOpenChange }: SourcePassageSheetProps) {
     const [context, setContext] = useState<CitationContext | null>(null)
-    const [loading, setLoading] = useState(false)
+    const [loadingNeighbors, setLoadingNeighbors] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
         if (!citation) {
+            setContext(null)
+            setError(null)
             return
         }
+
+        // Show the excerpt immediately from what was already streamed — no wait
+        setContext(fallbackContext(citation))
+        setError(null)
 
         const activeCitation = citation
         let mounted = true
 
-        async function load() {
-            setContext(null)
-            setLoading(true)
-            setError(null)
+        async function loadNeighbors() {
+            setLoadingNeighbors(true)
 
             try {
                 const nextContext = await getCitationContext(activeCitation.chunkId)
@@ -191,28 +195,26 @@ export function SourcePassageSheet({ citation, onOpenChange }: SourcePassageShee
                     setContext(nextContext)
                 }
             } catch {
+                // Fallback already shown — just note neighbors couldn't load
                 if (mounted) {
-                    setContext(fallbackContext(activeCitation))
                     setError('Could not load neighboring chunks. Showing the saved excerpt.')
                 }
             } finally {
                 if (mounted) {
-                    setLoading(false)
+                    setLoadingNeighbors(false)
                 }
             }
         }
 
-        void load()
+        void loadNeighbors()
 
         return () => {
             mounted = false
         }
     }, [citation])
 
-    const activeContext =
-        citation && context?.anchorChunkId === citation.chunkId ? context : null
-    const resolvedContext = activeContext ?? (citation ? fallbackContext(citation) : null)
-    const activeError = activeContext ? error : null
+    const resolvedContext = context
+    const activeError = error
 
     return (
         <Sheet open={citation !== null} onOpenChange={onOpenChange}>
@@ -252,9 +254,9 @@ export function SourcePassageSheet({ citation, onOpenChange }: SourcePassageShee
                                 </p>
                             </div>
 
-                            {loading ? (
+                            {loadingNeighbors && resolvedContext?.chunks.length === 1 ? (
                                 <div className="rounded-xl border border-dashed bg-muted/30 p-4">
-                                    <Loader variant="loading-dots" text="Loading source context" size="sm" />
+                                    <Loader variant="loading-dots" text="Loading neighbouring citations" size="sm" />
                                 </div>
                             ) : null}
 
@@ -267,14 +269,19 @@ export function SourcePassageSheet({ citation, onOpenChange }: SourcePassageShee
                                 </p>
                             ) : null}
 
-                            {!loading && resolvedContext?.table ? (
+                            {resolvedContext?.table ? (
                                 <SourceTableCard table={resolvedContext.table} />
                             ) : null}
 
-                            {!loading &&
-                                resolvedContext?.chunks.map((chunk) => (
-                                    <SourceChunkCard key={chunk.chunkId} chunk={chunk} />
-                                ))}
+                            {resolvedContext?.chunks.map((chunk) => (
+                                <SourceChunkCard key={chunk.chunkId} chunk={chunk} />
+                            ))}
+
+                            {loadingNeighbors && resolvedContext?.chunks && resolvedContext.chunks.length > 1 ? (
+                                <p className="text-center text-xs text-muted-foreground animate-pulse">
+                                    Loading neighbouring citations…
+                                </p>
+                            ) : null}
                         </div>
                     </>
                 ) : null}
