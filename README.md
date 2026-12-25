@@ -77,7 +77,7 @@ flowchart LR
 
     subgraph pipeline[FastAPI Turn Pipeline]
         direction LR
-        KW["Keyword Extraction\n──────────────\ngemini-3.1-flash-lite\nextracts ticker, year,\nFTS keywords"] --> HS
+        KW["Query Plan\n──────────────\nplain code, no LLM\nticker, year,\nFTS keywords"] --> HS
         HS["Hybrid Search\n──────────────\npgvector HNSW\n+ Postgres tsvector\ncandidates"] --> RRF
         RRF["RRF Fusion\n──────────────\nReciprocal Rank Fusion\nmerges semantic + lexical\ntop-k chunk IDs"] --> NH
         NH["Neighbor Hydration\n──────────────\nfetch anchor chunks\n+ adjacent neighbors\nsingle bulk query"] --> AG

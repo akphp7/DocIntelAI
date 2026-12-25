@@ -14,7 +14,10 @@ _client_instance: genai.Client | None = None
 def _client() -> genai.Client:
     global _client_instance
     if _client_instance is None:
-        _client_instance = genai.Client(api_key=settings.gemini_api_key)
+        _client_instance = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=12_000),
+        )
     return _client_instance
 
 

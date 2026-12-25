@@ -20,8 +20,8 @@ def get_engine() -> Engine:
     if _engine is None:
         _engine = create_engine(
             settings.sqlalchemy_database_url,
-            # Generous timeout for high-latency connections (e.g. from India to Sydney pooler)
-            connect_args={"connect_timeout": 60},
+            # Timeout for high-latency connections (e.g. from India to Sydney pooler)
+            connect_args={"connect_timeout": 15},
             # Verify connections before using them (detects stale/dropped connections)
             pool_pre_ping=True,
             # Recycle connections every 5 minutes to avoid silent stale connections

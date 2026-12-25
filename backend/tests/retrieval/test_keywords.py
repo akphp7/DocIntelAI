@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+from app.config import settings
 from app.retrieval.keywords import FtsKeywordExtraction, extract_fts_keywords
 from app.retrieval.types import SearchFilters
 
@@ -14,6 +17,11 @@ LONG_NEUTRAL_QUERY = (
     "What did management say about operating margins and cost structure "
     "across recent fiscal years?"
 )
+
+
+@pytest.fixture(autouse=True)
+def _use_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "retrieval_fts_keyword_use_llm", True)
 
 
 def _mock_parse_response(terms: list[str]) -> MagicMock:
@@ -106,3 +114,18 @@ def test_extract_fts_keywords_falls_back_when_parse_is_none(mock_client: MagicMo
 
     assert result
     assert "how" not in result.casefold().split()
+
+
+@patch("app.retrieval.keywords._client")
+def test_keywords_are_picked_in_code_by_default(
+    mock_client: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "retrieval_fts_keyword_use_llm", False)
+
+    result = extract_fts_keywords(
+        "What were Google Cloud's revenues and operating income in fiscal 2024?",
+        filters=SearchFilters(ticker="GOOGL", fiscal_years=[2024]),
+    )
+
+    assert result == "Cloud revenues operating income"
+    mock_client.assert_not_called()

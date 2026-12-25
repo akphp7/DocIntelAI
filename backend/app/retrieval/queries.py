@@ -90,19 +90,10 @@ def full_text_search(
     limit: int,
     filters: SearchFilters | None = None,
 ) -> list[RankedChunkHit]:
-    fts_config = settings.retrieval_fts_config
+    # Chunks with every word rank first; chunks with some words fill the rest, so one
+    # word the filing phrases differently ("revenue" vs "sales") no longer means no hits.
     filter_clause = _build_filters(filters)
-    sql = f"""
-        SELECT dc.id,
-               ts_rank_cd(dc.search_vector, query) AS score
-        FROM document_chunks dc
-        JOIN source_documents sd ON sd.id = dc.document_id,
-             plainto_tsquery('{fts_config}', :query_text) query
-        WHERE dc.search_vector @@ query
-        {filter_clause.sql}
-        ORDER BY score DESC
-        LIMIT :limit
-    """
+    sql = _fts_sql_template(settings.retrieval_fts_config, filter_clause)
     params: dict[str, object] = {
         "query_text": query_text,
         "limit": limit,
@@ -139,12 +130,16 @@ def _semantic_sql_template(filter_clause: _FilterClause) -> str:
 def _fts_sql_template(fts_config: str, filter_clause: _FilterClause) -> str:
     return f"""
         SELECT dc.id,
-               ts_rank_cd(dc.search_vector, query) AS score
+               ts_rank_cd(dc.search_vector, q.any_word, 1) AS score
         FROM document_chunks dc
-        JOIN source_documents sd ON sd.id = dc.document_id,
-             plainto_tsquery('{fts_config}', :query_text) query
-        WHERE dc.search_vector @@ query
+        JOIN source_documents sd ON sd.id = dc.document_id
+        CROSS JOIN (
+            SELECT words AS all_words,
+                   replace(words::text, '&', '|')::tsquery AS any_word
+            FROM plainto_tsquery('{fts_config}', :query_text) AS words
+        ) q
+        WHERE dc.search_vector @@ q.any_word
         {filter_clause.sql}
-        ORDER BY score DESC
+        ORDER BY (dc.search_vector @@ q.all_words) DESC, score DESC
         LIMIT :limit
     """

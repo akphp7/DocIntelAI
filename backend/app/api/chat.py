@@ -11,11 +11,13 @@ from fastapi.responses import StreamingResponse
 
 from app.auth.dependencies import CurrentUser, get_access_token, get_current_user
 from app.middleware.rate_limit import check_daily_limit, check_rate_limit
-from app.chat.messages import extract_last_user_message
+from app.chat.messages import extract_last_user_message, text_from_parts
 from app.chat.orchestrator import run_turn
+from app.chat.streaming import stream_saved_answer
 from app.database.chats import (
     create_thread,
     delete_thread,
+    find_saved_answer,
     list_threads,
     load_messages,
     require_thread_access,
@@ -160,10 +162,24 @@ async def post_stream(
     await check_rate_limit(str(user.id))  # 5 req / 60 s sliding window
     thread = await require_thread_access(body.thread_id, user)
     user_message = extract_last_user_message(body.messages)
-    check_daily_limit()
-    # Earlier turns come from the saved thread, not from the browser.
     client = await create_user_client(access_token)
+    # Earlier turns come from the saved thread, not from the browser.
     history = await load_messages(client, body.thread_id)
+
+    if not history:
+        saved = await find_saved_answer(client, text_from_parts(user_message.parts))
+        if saved is not None:
+            return StreamingResponse(
+                stream_saved_answer(
+                    client=client,
+                    thread_id=body.thread_id,
+                    user_message=user_message,
+                    thread_title=thread.title,
+                    saved=saved,
+                ),
+                media_type="text/event-stream",
+            )
+    check_daily_limit()
 
     retriever = DocumentRetriever()
     return StreamingResponse(

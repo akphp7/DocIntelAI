@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from dataclasses import dataclass
 from typing import Protocol
@@ -16,6 +17,8 @@ from app.assistant.deps import TurnRegistry
 from app.assistant.outputs import GroundedAnswer
 from app.config import settings
 
+log = logging.getLogger(__name__)
+
 _CITATION_MARKER_RE = re.compile(r"\[(\d+)\]")
 _UUID_PATTERN = (
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
@@ -25,7 +28,7 @@ _UUID_BRACKET_RE = re.compile(
 )
 _MULTI_INT_BRACKET_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
 
-JUDGE_RETRY_DELAYS: tuple[float, ...] = (2.0, 6.0)
+JUDGE_RETRY_DELAYS: tuple[float, ...] = (1.0,)
 
 _GROUNDING_JUDGE_SYSTEM_PROMPT = """\
 You are a strict grounding validator for SEC filing answers.
@@ -79,7 +82,15 @@ class GeminiGroundingJudge:
     """Citation grounding judge backed by Gemini (google-genai SDK)."""
 
     def __init__(self) -> None:
-        self._client = genai.Client(api_key=settings.gemini_api_key)
+        self._client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=genai_types.HttpOptions(
+                timeout=int(settings.judge_timeout_seconds * 1000)
+            ),
+        )
+        # The retry uses a different model, which has its own quota.
+        self._models = [settings.gemini_grounding_model, settings.gemini_model]
+        self._attempt = 0
 
     async def judge(
         self,
@@ -91,12 +102,14 @@ class GeminiGroundingJudge:
         self,
         cases: list[CitationGroundingCase],
     ) -> list[CitationGroundingDecision]:
+        model = self._models[min(self._attempt, len(self._models) - 1)]
+        self._attempt += 1
         user_payload = json.dumps(
             {"cases": [case.model_dump(mode="json") for case in cases]},
             separators=(",", ":"),
         )
         response = self._client.models.generate_content(
-            model=settings.gemini_grounding_model,
+            model=model,
             contents=[
                 genai_types.Content(
                     role="user",
@@ -230,7 +243,8 @@ async def _judge_with_retry(
     for delay in JUDGE_RETRY_DELAYS:
         try:
             return await judge.judge(cases)
-        except Exception:
+        except Exception as exc:
+            log.warning("Grounding judge attempt failed: %s: %s", type(exc).__name__, exc)
             await asyncio.sleep(delay)
     return await judge.judge(cases)
 

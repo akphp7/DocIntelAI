@@ -1,4 +1,4 @@
-import time
+import asyncio
 import uuid
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -47,9 +47,9 @@ async def test_run_turn_streams_grounded_answer_and_persists() -> None:
     user_message = UIMessage(role="user", parts=[TextPart(text="Azure growth?")])
     events: list[str] = []
 
-    def fake_run(query: str, deps) -> GroundedAnswer:
+    async def fake_run(query: str, deps, **kwargs) -> GroundedAnswer:
         deps.emit_status("searching", "Searching SEC filings…")
-        time.sleep(0.05)
+        await asyncio.sleep(0.05)
         deps.registry.register(passage)
         return grounded
 
@@ -57,7 +57,7 @@ async def test_run_turn_streams_grounded_answer_and_persists() -> None:
     fake_validator.validate = AsyncMock(return_value=ValidationResult(ok=True))
 
     with (
-        patch("app.chat.orchestrator.run_document_agent", fake_run),
+        patch("app.chat.orchestrator.answer_question", fake_run),
         patch("app.chat.orchestrator.GroundingValidator", return_value=fake_validator),
         patch(
             "app.chat.streaming.append_grounded_turn",
@@ -99,7 +99,7 @@ async def test_run_turn_validation_failure_does_not_persist() -> None:
     user_message = UIMessage(role="user", parts=[TextPart(text="Question")])
 
     with (
-        patch("app.chat.orchestrator.run_document_agent", return_value=grounded),
+        patch("app.chat.orchestrator.answer_question", AsyncMock(return_value=grounded)),
         patch("app.chat.streaming.append_grounded_turn", AsyncMock()) as mock_persist,
     ):
         events = [
