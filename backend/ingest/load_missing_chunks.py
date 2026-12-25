@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path.cwd()))
 from google.genai import errors, types  # noqa: E402
 from sqlalchemy import func, select, update  # noqa: E402
 from sqlalchemy.exc import OperationalError  # noqa: E402
+from sqlalchemy.orm import defer  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.database.models import DocumentChunk, SourceDocument  # noqa: E402
@@ -106,7 +107,10 @@ def chunk_filing(document: SourceDocument) -> list:
 def all_documents() -> list[SourceDocument]:
     return with_db_retry(
         lambda s: s.scalars(
-            select(SourceDocument).order_by(
+            select(SourceDocument)
+            # The full filing text is several MB in total and is not needed here.
+            .options(defer(SourceDocument.markdown_content))
+            .order_by(
                 SourceDocument.fiscal_year.desc(), SourceDocument.ticker
             )
         ).all()
@@ -237,6 +241,7 @@ def show_state(documents: list[SourceDocument]) -> int:
 
 
 def load_missing(limit: int = DEFAULT_DAILY_LIMIT, *, check_only: bool = False) -> None:
+    say("Connecting to the database...")
     documents = all_documents()
     if check_only:
         show_state(documents)
