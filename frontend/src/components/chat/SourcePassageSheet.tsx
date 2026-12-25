@@ -174,6 +174,8 @@ export function SourcePassageSheet({ citation, onOpenChange }: SourcePassageShee
 
     useEffect(() => {
         if (!citation) {
+            // Reset the panel when it closes; it reloads on the next citation.
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setContext(null)
             setError(null)
             return

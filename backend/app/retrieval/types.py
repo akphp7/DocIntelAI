@@ -7,8 +7,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-MAX_PASSAGE_EXCERPT_CHARS = 800
-MAX_AGENT_OUTPUT_CHARS = 8_000
+# Chunks are at most 512 tokens, so these limits are a safety net: normally the agent
+# reads every retrieved chunk in full, the same text the grounding judge checks.
+MAX_PASSAGE_EXCERPT_CHARS = 6_000
+MAX_AGENT_OUTPUT_CHARS = 90_000
 
 
 class SearchFilters(BaseModel):

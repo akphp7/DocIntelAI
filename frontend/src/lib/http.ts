@@ -1,6 +1,7 @@
 import { env } from '@/lib/env'
 
-const DEFAULT_TIMEOUT_MS = 30_000
+// The free backend can take about a minute to wake up.
+const DEFAULT_TIMEOUT_MS = 90_000
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 

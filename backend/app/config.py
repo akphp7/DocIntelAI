@@ -17,7 +17,7 @@ class Settings(BaseSettings):
 
     # Gemini (LLM + embeddings)
     gemini_api_key: str
-    gemini_grounding_model: str = "gemini-3.5-flash"
+    gemini_grounding_model: str = "gemini-3.5-flash-lite"
     gemini_model: str = "gemini-3.1-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-2"
     gemini_embedding_dimensions: int = 768
@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     retrieval_fts_keyword_min: int = 3
     retrieval_fts_keyword_max: int = 5
     retrieval_fts_keyword_fast_path_tokens: int = 5
+
+    # Total questions per day across all users; protects the Gemini quota on a public link.
+    daily_question_limit: int = 100
 
     # CORS — comma-separated string in .env, parsed into a list here
     allowed_origins: str = "http://localhost:5173"

@@ -7,7 +7,7 @@
 ![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ECF8E?logo=supabase&logoColor=white)
 ![Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-4285F4?logo=google&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-5%20passing-brightgreen)
+![CI](https://github.com/akphp7/DocIntelAI/actions/workflows/ci.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
@@ -83,7 +83,7 @@ flowchart LR
         NH["Neighbor Hydration\n──────────────\nfetch anchor chunks\n+ adjacent neighbors\nsingle bulk query"] --> AG
         AG["PydanticAI Agent\n──────────────\ngemini-3.1-flash-lite\ngrounded synthesis\ncitations enforced"] --> AC
         AC["Citation Auto-Correction\n──────────────\nUUID markers → [1][2][3]\nre-index + deduplicate\nbefore validation"] --> GV
-        GV["Grounding Validator\n──────────────\ngemini-3.5-flash judge\nverifies each claim\nagainst raw chunk text"] --> SS
+        GV["Grounding Validator\n──────────────\ngemini-3.5-flash-lite judge\nverifies each claim\nagainst raw chunk text"] --> SS
         SS["SSE Stream\n──────────────\nstream text deltas\n+ citation events\npersist turn to DB"]
     end
 
@@ -122,7 +122,7 @@ Validated with 5 unit tests using mocked `time.monotonic()` — zero real API ca
 
 ### Fail-Closed Grounding Validator
 
-After synthesis, a separate judge LLM (`gemini-3.5-flash`) verifies each cited claim against the raw chunk text. If any claim fails, the turn is **blocked** and flagged "unverified" on the frontend. The agent is architecturally prevented from fabricating external knowledge.
+After synthesis, a separate judge LLM (`gemini-3.5-flash-lite`) verifies each cited claim against the raw chunk text. If any claim fails, the turn is **blocked** and flagged "unverified" on the frontend. The agent is architecturally prevented from fabricating external knowledge.
 
 ### Citation Auto-Correction Pipeline
 
@@ -145,7 +145,9 @@ After synthesis, a separate judge LLM (`gemini-3.5-flash`) verifies each cited c
 
 **Answered: 10/10 (100%). Citation validation passed: 4/10 (40%).**
 
-> *On unconstrained mobile network (no VPN) retrieval drops to **~1.1s p50**. The delta reflects campus firewall overhead through Cloudflare WARP. The 40% validation rate reflects the deliberately strict fail-closed grounding system — `gemini-3.1-flash-lite` paraphrases retrieved text, causing the strict byte-level judge to reject citations even when factually correct. The right fix is a paid-tier model with stronger instruction following.
+> *On an unconstrained mobile network retrieval was about 1.1s p50.
+>
+> **These figures predate the current version and need a re-run.** The old script timed keywords, embedding and retrieval separately and then again inside the agent, so the end-to-end figure is overstated. At that time the agent also saw only the first 800 characters of each chunk, while the judge checked the full text.
 
 ---
 
@@ -156,7 +158,7 @@ After synthesis, a separate judge LLM (`gemini-3.5-flash`) verifies each cited c
 | Backend | Python 3.12 + FastAPI + Uvicorn |
 | LLM orchestration | PydanticAI (typed agentic pipeline) |
 | Agent model | `gemini-3.1-flash-lite` (grounded synthesis) |
-| Grounding judge | `gemini-3.5-flash` (isolated citation validation) |
+| Grounding judge | `gemini-3.5-flash-lite` (isolated citation validation) |
 | Embeddings | `gemini-embedding-2` (768-dim) |
 | Vector search | pgvector HNSW (cosine similarity) |
 | Keyword search | Postgres `tsvector` / GIN index |
@@ -175,7 +177,7 @@ After synthesis, a separate judge LLM (`gemini-3.5-flash`) verifies each cited c
 
 | Table | Purpose |
 |---|---|
-| `profiles` | One row per authenticated user, keyed by Supabase `auth.users.id` |
+| `users` | One row per authenticated user, keyed by Supabase `auth.users.id` |
 | `chat_threads` | Thread metadata, owner, title, timestamps |
 | `chat_messages` | User and assistant messages in order |
 | `message_citations` | Normalized citation records linked to assistant messages |
@@ -269,6 +271,7 @@ pnpm install
 
 ```bash
 cd backend
+uv sync --group ingest      # adds Docling, needed only for this step
 uv run python -m ingest.load_source_documents
 uv run python -m ingest.chunk_and_embed --all
 ```
@@ -294,7 +297,7 @@ cd backend && uv run python scripts/benchmark.py
 ### 5. Unit tests
 
 ```bash
-cd backend && uv run pytest tests/middleware/ -v
+cd backend && uv run pytest -m "not integration" --ignore=tests/ingest
 ```
 
 ---

@@ -1,10 +1,13 @@
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 import uvicorn
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.config import settings
-from app.api import auth as auth_module
+from app.database.session import get_session
 
 app = FastAPI(title="DocIntelAI")
 app.include_router(auth_router)
@@ -18,11 +21,21 @@ app.add_middleware(
 )
 
 
-
-
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready() -> dict[str, str]:
+    """Health check that touches the database; pinging it daily keeps Supabase awake."""
+    try:
+        with get_session() as session:
+            session.execute(text("SELECT 1 FROM source_documents LIMIT 1"))
+    except Exception as exc:
+        logging.getLogger(__name__).exception("Database check failed")
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
+    return {"status": "ready"}
 
 
 if __name__ == "__main__":

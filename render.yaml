@@ -1,0 +1,35 @@
+# Render Blueprint: creates the API and the website together.
+# Render asks for every "sync: false" value when the Blueprint is first created.
+services:
+  - type: web
+    name: docintelai-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_ANON_KEY, sync: false }
+      - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
+      - { key: DATABASE_URL, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: ALLOWED_ORIGINS, sync: false }
+
+  - type: web
+    name: docintelai
+    runtime: static
+    rootDir: frontend
+    buildCommand: npx -y pnpm@10 install --frozen-lockfile && npx -y pnpm@10 build
+    staticPublishPath: ./dist
+    routes:
+      - { type: rewrite, source: /*, destination: /index.html }
+    envVars:
+      - { key: NODE_VERSION, value: "24" }
+      - { key: VITE_API_BASE_URL, sync: false }
+      - { key: VITE_SUPABASE_URL, sync: false }
+      - { key: VITE_SUPABASE_ANON_KEY, sync: false }
+      - { key: VITE_DEMO_EMAIL, sync: false }
+      - { key: VITE_DEMO_PASSWORD, sync: false }

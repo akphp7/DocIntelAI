@@ -5,6 +5,7 @@ import { AuthLayout } from '@/components/AuthLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { env } from '@/lib/env'
 import { supabase } from '@/lib/supabase'
 
 export function Login() {
@@ -16,12 +17,16 @@ export function Login() {
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
+        await signIn(email.trim(), password)
+    }
+
+    async function signIn(userEmail: string, userPassword: string) {
         setError(null)
         setIsSubmitting(true)
 
         const { error: signInError } = await supabase.auth.signInWithPassword({
-            email: email.trim(),
-            password,
+            email: userEmail,
+            password: userPassword,
         })
 
         setIsSubmitting(false)
@@ -75,6 +80,24 @@ export function Login() {
                     {isSubmitting ? 'Signing in…' : 'Sign in'}
                 </Button>
             </form>
+
+            {env.demoEmail && env.demoPassword ? (
+                <div className="mt-3 space-y-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        disabled={isSubmitting}
+                        onClick={() => void signIn(env.demoEmail, env.demoPassword)}
+                    >
+                        Try the demo
+                    </Button>
+                    <p className="text-center text-xs text-muted-foreground">
+                        The demo account is shared, so other visitors can see its chats. The first
+                        load can take about a minute.
+                    </p>
+                </div>
+            ) : null}
 
             <p className="mt-4 text-center text-sm text-muted-foreground">
                 Need an account?{' '}

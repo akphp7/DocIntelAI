@@ -1,0 +1,15 @@
+# Queries the database once a day so Supabase does not pause the free project.
+# Set the repository variable API_URL to the deployed backend address.
+name: Keep awake
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    if: ${{ vars.API_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail --retry 5 --retry-all-errors --retry-delay 20 --max-time 90 "$API_URL/ready"
+        env:
+          API_URL: ${{ vars.API_URL }}

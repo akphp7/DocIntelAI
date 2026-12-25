@@ -11,7 +11,6 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
-from app.database.documents import get_chunks_by_ids
 from app.database.models import DocumentChunk, SourceDocument
 from app.database.session import get_session
 from app.retrieval.embeddings import embed_query

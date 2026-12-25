@@ -11,12 +11,7 @@ from pydantic_ai.providers.google import GoogleProvider
 from app.assistant.deps import DocumentAgentDeps
 from app.assistant.outputs import GroundedAnswer
 from app.assistant.status import emit_agent_done, emit_agent_start
-from app.assistant.tools import (
-    read_chunk,
-    read_chunks,
-    read_surrounding_chunks,
-    search_filings,
-)
+from app.assistant.tools import search_filings
 from app.config import settings
 
 _INSTRUCTIONS_PATH = Path(__file__).with_name("instructions.md")

@@ -10,4 +10,7 @@ export const env = {
     apiBaseUrl: requireEnv('VITE_API_BASE_URL').replace(/\/$/, ''),
     supabaseUrl: requireEnv('VITE_SUPABASE_URL'),
     supabaseAnonKey: requireEnv('VITE_SUPABASE_ANON_KEY'),
+    // Optional public demo account. Anyone can read these values in the browser.
+    demoEmail: import.meta.env.VITE_DEMO_EMAIL?.trim() ?? '',
+    demoPassword: import.meta.env.VITE_DEMO_PASSWORD ?? '',
 } as const

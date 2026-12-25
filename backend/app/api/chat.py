@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from app.auth.dependencies import CurrentUser, get_access_token, get_current_user
-from app.middleware.rate_limit import check_rate_limit
+from app.middleware.rate_limit import check_daily_limit, check_rate_limit
 from app.chat.messages import extract_last_user_message
 from app.chat.orchestrator import run_turn
 from app.database.chats import (
@@ -160,7 +160,10 @@ async def post_stream(
     await check_rate_limit(str(user.id))  # 5 req / 60 s sliding window
     thread = await require_thread_access(body.thread_id, user)
     user_message = extract_last_user_message(body.messages)
+    check_daily_limit()
+    # Earlier turns come from the saved thread, not from the browser.
     client = await create_user_client(access_token)
+    history = await load_messages(client, body.thread_id)
 
     retriever = DocumentRetriever()
     return StreamingResponse(
@@ -171,6 +174,7 @@ async def post_stream(
             user_message=user_message,
             thread_title=thread.title,
             retriever=retriever,
+            history=history,
         ),
         media_type="text/event-stream",
     )
