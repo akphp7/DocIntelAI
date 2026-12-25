@@ -15,8 +15,11 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import deque
+from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
+
+from app.config import settings
 
 # --------------------------------------------------------------------------- #
 # Configuration                                                                 #
@@ -82,3 +85,19 @@ async def check_rate_limit(user_id: str) -> None:
 
         # Record this request timestamp.
         window.append(now)
+
+
+_daily: dict[str, int] = {}
+
+
+def check_daily_limit() -> None:
+    """Cap total questions per UTC day so a public link cannot drain the AI quota."""
+    today = datetime.now(UTC).date().isoformat()
+    used = _daily.get(today, 0)
+    if used >= settings.daily_question_limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="The demo has reached its daily question limit. Please try again tomorrow.",
+        )
+    _daily.clear()
+    _daily[today] = used + 1

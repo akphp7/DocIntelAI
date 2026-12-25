@@ -8,7 +8,6 @@ Run with:
 
 from __future__ import annotations
 
-import importlib
 from unittest.mock import patch
 
 import pytest
@@ -111,3 +110,17 @@ async def test_retry_after_header_is_correct():
     retry_after = int(exc_info.value.headers["Retry-After"])
     # Should be ~50 (60 - (20 - 10)) = 50, +1 for rounding
     assert 49 <= retry_after <= 51
+
+
+def test_daily_limit_blocks_after_cap(monkeypatch) -> None:
+    from fastapi import HTTPException
+
+    mod = _fresh_module()
+    mod._daily.clear()
+    monkeypatch.setattr(mod.settings, "daily_question_limit", 2)
+    mod.check_daily_limit()
+    mod.check_daily_limit()
+    with pytest.raises(HTTPException) as exc:
+        mod.check_daily_limit()
+    assert exc.value.status_code == 429
+    mod._daily.clear()

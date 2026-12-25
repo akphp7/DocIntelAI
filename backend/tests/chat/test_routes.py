@@ -233,6 +233,7 @@ def test_post_stream_returns_event_stream(client: TestClient) -> None:
         patch("app.api.chat.ensure_user", AsyncMock()),
         patch("app.api.chat.require_thread_access", AsyncMock(return_value=thread)),
         patch("app.api.chat.create_user_client", AsyncMock(return_value=MagicMock())),
+        patch("app.api.chat.load_messages", AsyncMock(return_value=[])),
         patch("app.api.chat.run_turn", fake_stream),
     ):
         response = client.post(

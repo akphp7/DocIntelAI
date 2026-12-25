@@ -20,6 +20,11 @@ GROUNDING_FAILURE_MESSAGE = (
     "against them. Try asking a narrower question or breaking it into smaller parts."
 )
 
+SERVICE_BUSY_MESSAGE = (
+    "The AI service is busy or has reached its free limit, so this question could not "
+    "be completed. Please try again in a minute."
+)
+
 
 def _sse_event(payload: dict[str, object]) -> str:
     return f"data: {json.dumps(payload, separators=(',', ':'), default=str)}\n\n"
@@ -85,7 +90,9 @@ async def stream_grounded_turn_and_persist(
     validation: ValidationResult,
 ) -> AsyncIterator[str]:
     if not validation.ok:
-        async for event in stream_error(GROUNDING_FAILURE_MESSAGE):
+        async for event in stream_error(
+            SERVICE_BUSY_MESSAGE if validation.unavailable else GROUNDING_FAILURE_MESSAGE
+        ):
             yield event
         return
 

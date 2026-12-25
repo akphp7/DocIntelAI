@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import traceback
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 
 from supabase import AsyncClient
 
@@ -16,13 +15,42 @@ from app.assistant.outputs import GroundedAnswer
 from app.auth.dependencies import CurrentUser
 from app.chat.messages import text_from_parts
 from app.chat.streaming import (
+    SERVICE_BUSY_MESSAGE,
     stream_grounded_turn_and_persist,
     stream_error,
     stream_status,
 )
-from app.grounding.validator import GroundingValidator, prune_unreferenced_citations, fix_uuid_citations, reindex_citations
+from app.grounding.validator import (
+    GroundingValidator,
+    fix_uuid_citations,
+    prune_unreferenced_citations,
+    reindex_citations,
+    repair_excerpts,
+)
 from app.retrieval.retriever import DocumentRetriever
 from app.schemas.chat import UIMessage
+
+log = logging.getLogger(__name__)
+
+HISTORY_MESSAGES = 6
+HISTORY_CHARS_PER_MESSAGE = 1_200
+
+
+def query_with_history(query: str, history: Sequence[UIMessage]) -> str:
+    """Prefix recent turns so follow-ups like "what about 2023?" can be understood."""
+    lines = []
+    for message in history[-HISTORY_MESSAGES:]:
+        text = text_from_parts(message.parts).strip()
+        if text:
+            speaker = "Analyst" if message.role == "user" else "Assistant"
+            lines.append(f"{speaker}: {text[:HISTORY_CHARS_PER_MESSAGE]}")
+    if not lines:
+        return query
+    return (
+        "Earlier conversation (context only, not evidence):\n"
+        + "\n".join(lines)
+        + f"\n\nCurrent question: {query}"
+    )
 
 
 async def _yield_status_updates(
@@ -51,6 +79,7 @@ async def run_turn(
     user_message: UIMessage,
     thread_title: str,
     retriever: DocumentRetriever,
+    history: Sequence[UIMessage] = (),
 ) -> AsyncIterator[str]:
     registry = TurnRegistry()
     loop = asyncio.get_running_loop()
@@ -73,7 +102,7 @@ async def run_turn(
         return
 
     agent_task = asyncio.create_task(
-        asyncio.to_thread(run_document_agent, query, deps)
+        asyncio.to_thread(run_document_agent, query_with_history(query, history), deps)
     )
 
     async for event in stream_status("analyzing", "Analyzing your question…"):
@@ -84,10 +113,9 @@ async def run_turn(
 
     try:
         grounded = await agent_task
-    except Exception as exc:
-        traceback.print_exc()
-        print(f"[AGENT FAILED] {exc}", flush=True)
-        async for event in stream_error(f"Assistant run failed: {exc}"):
+    except Exception:
+        log.exception("Agent run failed")
+        async for event in stream_error(SERVICE_BUSY_MESSAGE):
             yield event
         return
 
@@ -96,6 +124,7 @@ async def run_turn(
     grounded = fix_uuid_citations(grounded)
     grounded = reindex_citations(grounded)
     grounded = prune_unreferenced_citations(grounded)
+    grounded = repair_excerpts(grounded, registry)
     validation_task = asyncio.create_task(
         GroundingValidator().validate(grounded, registry)
     )
@@ -105,7 +134,7 @@ async def run_turn(
 
     validation = await validation_task
     if not validation.ok:
-        print(f"[VALIDATION FAILED] {validation.error}", flush=True)
+        log.warning("Validation failed: %s", validation.error)
 
     async for event in stream_grounded_turn_and_persist(
         client=client,

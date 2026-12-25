@@ -38,3 +38,24 @@ def test_format_passages_for_agent_includes_metadata_and_chunk_id() -> None:
 
 def test_format_passages_for_agent_empty() -> None:
     assert format_passages_for_agent([]) == "No matching passages found in the filing corpus."
+
+
+def test_agent_sees_every_retrieved_chunk_in_full() -> None:
+    """5 results with 2 neighbours each, at a realistic 512-token size, must not be cut."""
+    passages = []
+    for i in range(5):
+        neighbors = [
+            _passage(chunk_id=UUID(int=100 * i + n), text=f"{'n' * 2600} END{i}-{n}")
+            for n in (1, 2)
+        ]
+        passages.append(
+            _passage(
+                chunk_id=UUID(int=100 * i + 50),
+                text=f"{'a' * 2600} END{i}",
+                neighbors=neighbors,
+            )
+        )
+    output = format_passages_for_agent(passages)
+    for i in range(5):
+        assert f" END{i}\n" in output
+        assert f"END{i}-1" in output and f"END{i}-2" in output

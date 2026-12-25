@@ -19,6 +19,19 @@ function messageIncludesAny(text: string, needles: string[]): boolean {
     return needles.some((needle) => lower.includes(needle.toLowerCase()))
 }
 
+// Failed requests arrive as the raw response body, e.g. {"detail":"Rate limit exceeded"}.
+function readableMessage(raw: string): string {
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (parsed !== null && typeof parsed === 'object' && 'detail' in parsed) {
+            return typeof parsed.detail === 'string' ? parsed.detail : raw
+        }
+    } catch {
+        // Not JSON: already readable.
+    }
+    return raw
+}
+
 export function classifyChatError(error: Error): ClassifiedChatError {
     if (error instanceof ApiError) {
         if (error.isNetworkError) {
@@ -50,7 +63,7 @@ export function classifyChatError(error: Error): ClassifiedChatError {
         }
     }
 
-    const text = error.message || ''
+    const text = readableMessage(error.message || '')
 
     if (
         messageIncludesAny(text, [

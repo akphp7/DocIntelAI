@@ -25,6 +25,8 @@ _UUID_BRACKET_RE = re.compile(
 )
 _MULTI_INT_BRACKET_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
 
+JUDGE_RETRY_DELAYS: tuple[float, ...] = (2.0, 6.0)
+
 _GROUNDING_JUDGE_SYSTEM_PROMPT = """\
 You are a strict grounding validator for SEC filing answers.
 
@@ -45,6 +47,8 @@ Rules:
 class ValidationResult:
     ok: bool
     error: str | None = None
+    # True when the judge could not run (quota, network), so the answer was never checked.
+    unavailable: bool = False
 
 
 class CitationGroundingCase(BaseModel):
@@ -196,6 +200,41 @@ def prune_unreferenced_citations(answer: GroundedAnswer) -> GroundedAnswer:
     return answer.model_copy(update={"citations": citations})
 
 
+def _normalized(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def repair_excerpts(answer: GroundedAnswer, registry: TurnRegistry) -> GroundedAnswer:
+    """Never show a quote that is not in the filing.
+
+    If the model's excerpt is not found in the cited chunk, replace it with the start
+    of the real chunk text. The judge still decides whether the claim is supported.
+    """
+    citations = []
+    for citation in answer.citations:
+        passage = registry.passages_by_chunk_id.get(citation.chunk_id)
+        if passage is not None:
+            excerpt = _normalized(citation.excerpt)
+            if not excerpt or excerpt not in _normalized(passage.text):
+                citation = citation.model_copy(
+                    update={"excerpt": passage.text.strip()[:300]}
+                )
+        citations.append(citation)
+    return answer.model_copy(update={"citations": citations})
+
+
+async def _judge_with_retry(
+    judge: GroundingJudge,
+    cases: list[CitationGroundingCase],
+) -> list[CitationGroundingDecision]:
+    for delay in JUDGE_RETRY_DELAYS:
+        try:
+            return await judge.judge(cases)
+        except Exception:
+            await asyncio.sleep(delay)
+    return await judge.judge(cases)
+
+
 class GroundingValidator:
     def __init__(self, judge: GroundingJudge | None = None) -> None:
         self._judge = judge
@@ -265,11 +304,12 @@ class GroundingValidator:
 
         try:
             judge = self._judge or GeminiGroundingJudge()
-            decisions = await judge.judge(cases)
+            decisions = await _judge_with_retry(judge, cases)
         except Exception as exc:
             return ValidationResult(
                 ok=False,
                 error=f"Grounding judge failed: {exc}",
+                unavailable=True,
             )
 
         decision_indices = [decision.citation_index for decision in decisions]

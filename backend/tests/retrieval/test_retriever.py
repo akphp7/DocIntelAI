@@ -48,8 +48,6 @@ def _chunk(
     )
 
 
-@patch("app.retrieval.retriever.get_surrounding_chunks")
-@patch("app.retrieval.retriever.get_chunks_by_ids")
 @patch("app.retrieval.retriever.full_text_search")
 @patch("app.retrieval.retriever.semantic_search")
 @patch("app.retrieval.retriever.extract_fts_keywords")
@@ -59,8 +57,6 @@ def test_document_retriever_fuses_and_hydrates(
     mock_extract_fts_keywords: MagicMock,
     mock_semantic_search: MagicMock,
     mock_full_text_search: MagicMock,
-    mock_get_chunks_by_ids: MagicMock,
-    mock_get_surrounding_chunks: MagicMock,
 ) -> None:
     mock_embed_query.return_value = [0.1] * 3
     mock_extract_fts_keywords.return_value = "iPhone Services revenue"
@@ -78,10 +74,12 @@ def test_document_retriever_fuses_and_hydrates(
     chunk_b = _chunk(ID_B, chunk_index=8, text="Services growth", document=document)
     neighbor = _chunk(ID_N1, chunk_index=4, text="prior context", document=document)
 
-    mock_get_chunks_by_ids.return_value = {ID_A: chunk_a, ID_B: chunk_b}
-    mock_get_surrounding_chunks.return_value = [neighbor]
-
+    # First query loads the anchors, second loads all neighbours in bulk.
     session = MagicMock()
+    session.scalars.return_value.all.side_effect = [
+        [chunk_a, chunk_b],
+        [neighbor, chunk_a, chunk_b],
+    ]
     retriever = DocumentRetriever()
     passages = retriever.search(
         "Apple iPhone Services revenue mix",

@@ -136,8 +136,6 @@ def _run_one(query: str, raw_filters: dict | None) -> dict:
 
     filters = SearchFilters(**raw_filters) if raw_filters else None
 
-    full_start = _now()
-
     try:
         # ── Stage 1: Keyword extraction ──────────────────────────────────────
         t0 = _now()
@@ -192,7 +190,12 @@ def _run_one(query: str, raw_filters: dict | None) -> dict:
     except Exception as exc:
         result["error"] = str(exc)
 
-    result["full_turn"] = _elapsed(full_start)
+    # Stages 1-3 are timed on their own above and run again inside the agent, so the
+    # real turn is agent + validation only.
+    if result["agent_reasoning"] is not None and result["grounding_validation"] is not None:
+        result["full_turn"] = round(
+            result["agent_reasoning"] + result["grounding_validation"], 3
+        )
     return result
 
 
@@ -280,7 +283,7 @@ def main() -> None:
         val_icon = "✓" if r["validation_passed"] else "✗"
         print(
             f"       answered={status_icon}  validation={val_icon}  "
-            f"full_turn={r['full_turn']:.2f}s"
+            f"full_turn={r['full_turn']}s"
         )
         if r["error"]:
             print(f"       ERROR: {r['error']}")
