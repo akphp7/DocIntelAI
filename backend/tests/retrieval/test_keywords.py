@@ -62,12 +62,12 @@ def test_extract_fts_keywords_fast_path_skips_llm(mock_client: MagicMock) -> Non
 @patch("app.retrieval.keywords._client")
 def test_extract_fts_keywords_clamps_to_max_terms(mock_client: MagicMock) -> None:
     mock_client.return_value.models.generate_content.return_value = _mock_parse_response(
-        ["one", "two", "three", "four", "five", "six"]
+        ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"]
     )
 
     result = extract_fts_keywords(LONG_NEUTRAL_QUERY)
 
-    assert result == "one two three four five"
+    assert result == "alpha beta gamma delta epsilon"
 
 
 @patch("app.retrieval.keywords._client")
