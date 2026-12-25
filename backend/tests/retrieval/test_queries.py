@@ -69,3 +69,8 @@ def test_full_text_search_maps_rows_to_hits() -> None:
     assert len(hits) == 1
     assert hits[0].chunk_id == ID_B
     assert hits[0].score == pytest.approx(0.55)
+
+
+def test_filtered_semantic_search_compares_every_matching_chunk() -> None:
+    assert "+ 0" in build_semantic_search_sql(SearchFilters(ticker="AAPL"))
+    assert "+ 0" not in build_semantic_search_sql()

@@ -46,6 +46,7 @@ help.txt
 
 # Logs
 *.log
+load_log.txt
 logs/
 
 # Local dev notes (never push — personal learning docs)
