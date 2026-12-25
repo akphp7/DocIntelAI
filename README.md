@@ -61,11 +61,11 @@ flowchart LR
 
     browser -->|sign in| auth
     auth -->|JWT session| browser
-    browser -->|chat request + JWT| rate_limit
+    browser -->|chat request + JWT| auth_verify
     browser --- library
     browser --- scope
-    rate_limit --> auth_verify
-    auth_verify --> router
+    auth_verify --> rate_limit
+    rate_limit --> router
     router --> retrieval
     scope -.-> retrieval
     retrieval -->|pgvector ANN\nFTS tsvector| db
@@ -147,7 +147,7 @@ Campus firewalls advertise IPv6 DNS records but silently drop IPv6 packets. Pyth
 
 ### Per-User Sliding-Window Rate Limiter
 
-`app/middleware/rate_limit.py` — 5 requests per 60-second window per authenticated user. Uses `asyncio.Lock` + `collections.deque` of monotonic timestamps. Timestamps older than the window are evicted O(1) amortised. Returns HTTP 429 with `Retry-After` before the LLM turn begins.
+`app/middleware/rate_limit.py` — runs after login, 5 requests per 60-second window per authenticated user. Uses `asyncio.Lock` + `collections.deque` of monotonic timestamps. Timestamps older than the window are evicted O(1) amortised. Returns HTTP 429 with `Retry-After` before the LLM turn begins.
 
 Validated with unit tests using mocked `time.monotonic()` — zero real API calls.
 
