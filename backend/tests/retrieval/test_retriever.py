@@ -129,3 +129,22 @@ def test_document_retriever_returns_empty_when_no_hits(
     passages = retriever.search("nothing here", session=MagicMock())
 
     assert passages == []
+
+
+@patch("app.retrieval.retriever.full_text_search")
+@patch("app.retrieval.retriever.semantic_search")
+@patch("app.retrieval.retriever.embed_query", side_effect=RuntimeError("429 quota"))
+def test_keyword_search_still_works_without_embedding_quota(
+    mock_embed_query: MagicMock,
+    mock_semantic_search: MagicMock,
+    mock_full_text_search: MagicMock,
+) -> None:
+    mock_full_text_search.return_value = [RankedChunkHit(chunk_id=ID_A, rank=1, score=0.7)]
+    chunk = _chunk(ID_A, chunk_index=5, text="AWS sales", document=_document())
+    session = MagicMock()
+    session.scalars.return_value.all.side_effect = [[chunk], [chunk]]
+
+    passages = DocumentRetriever().search("AWS revenue growth", session=session)
+
+    assert [p.chunk_id for p in passages] == [ID_A]
+    mock_semantic_search.assert_not_called()

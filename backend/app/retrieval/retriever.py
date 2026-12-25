@@ -71,7 +71,12 @@ class DocumentRetriever:
         with ThreadPoolExecutor(max_workers=2) as prep:
             embed_future = prep.submit(embed_query, query)
             kw_future = prep.submit(extract_fts_keywords, query, filters=filters)
-            query_vec = embed_future.result()
+            try:
+                query_vec = embed_future.result()
+            except Exception:
+                # Out of embedding quota: keyword search alone still finds passages.
+                log.exception("Query embedding failed; using keyword search only")
+                query_vec = None
             fts_query = kw_future.result()
 
         log.debug("FTS query: %r", fts_query)
@@ -209,19 +214,21 @@ def _hydrate_passages(
 
 def _dual_search(
     session: Session,
-    query_vec: list[float],
+    query_vec: list[float] | None,
     fts_query: str,
     *,
     candidate_k: int,
     filters: SearchFilters | None,
 ) -> tuple[list[RankedChunkHit], list[RankedChunkHit]]:
     """Run semantic and full-text search sequentially on the same DB session."""
-    semantic_hits = semantic_search(
-        session,
-        query_vec,
-        limit=candidate_k,
-        filters=filters,
-    )
+    semantic_hits: list[RankedChunkHit] = []
+    if query_vec is not None:
+        semantic_hits = semantic_search(
+            session,
+            query_vec,
+            limit=candidate_k,
+            filters=filters,
+        )
     fts_hits = full_text_search(
         session,
         fts_query,
