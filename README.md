@@ -209,7 +209,7 @@ One more question got no answer because the AI service was busy.
 | Vector search | pgvector HNSW (cosine similarity) |
 | Keyword search | Postgres `tsvector` / GIN index |
 | Hybrid ranking | Reciprocal Rank Fusion (Python, no extra dep) |
-| Rate limiting | Sliding-window token bucket (`asyncio.Lock` + `deque`) |
+| Rate limiting | Sliding window (`asyncio.Lock` + `deque`) |
 | Database | Supabase Postgres + Supavisor connection pooler |
 | Auth | Supabase Auth (JWT) |
 | ORM + Migrations | SQLAlchemy 2.0 + Alembic |
