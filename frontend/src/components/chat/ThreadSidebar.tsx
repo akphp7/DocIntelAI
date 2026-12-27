@@ -54,6 +54,8 @@ export function ThreadSidebar() {
             const id = await createNewThread()
             navigate(`/chats/${id}`)
             if (isMobile) setOpenMobile(false)
+        } catch {
+            toast.error('Could not start a chat. Please try again.')
         } finally {
             setIsCreating(false)
         }

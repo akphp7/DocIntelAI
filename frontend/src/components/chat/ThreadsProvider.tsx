@@ -49,7 +49,8 @@ export function ThreadsProvider({ children }: { children: ReactNode }) {
 
     const createNewThread = useCallback(async () => {
         const thread = await createThread()
-        await refreshThreads()
+        // The list can catch up in the background, so the chat opens sooner.
+        void refreshThreads()
         return thread.id
     }, [refreshThreads])
 

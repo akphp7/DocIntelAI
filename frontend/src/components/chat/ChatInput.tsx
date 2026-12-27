@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { ChatStatus } from 'ai'
-import { ArrowUp, Square } from 'lucide-react'
+import { ArrowUp, Loader2, Square } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -12,8 +12,9 @@ import {
 
 type ChatInputProps = {
     status: ChatStatus
-    onSend: (text: string) => void
-    onStop: () => void
+    /** Return false to keep the text in the box, for example until a new chat is ready. */
+    onSend: (text: string) => void | false
+    onStop?: () => void
     scopeControl?: ReactNode
 }
 
@@ -24,8 +25,7 @@ export function ChatInput({ status, onSend, onStop, scopeControl }: ChatInputPro
     function submit() {
         const text = input.trim()
         if (!text || isBusy) return
-        onSend(text)
-        setInput('')
+        if (onSend(text) !== false) setInput('')
     }
 
     return (
@@ -41,7 +41,7 @@ export function ChatInput({ status, onSend, onStop, scopeControl }: ChatInputPro
                     <PromptInputTextarea placeholder="Ask about SEC filings…" />
                     <PromptInputActions className="justify-between gap-2 pt-1">
                         <div className="min-w-0">{scopeControl}</div>
-                        {isBusy ? (
+                        {isBusy && onStop ? (
                             <PromptInputAction tooltip="Stop">
                                 <Button type="button" size="icon" className="rounded-full" onClick={onStop}>
                                     <Square className="size-4 fill-current" />
@@ -54,10 +54,14 @@ export function ChatInput({ status, onSend, onStop, scopeControl }: ChatInputPro
                                     size="icon"
                                     className="rounded-full"
                                     onClick={submit}
-                                    disabled={input.trim() === ''}
+                                    disabled={isBusy || input.trim() === ''}
                                     aria-label="Send message"
                                 >
-                                    <ArrowUp className="size-4" />
+                                    {isBusy ? (
+                                        <Loader2 className="size-4 animate-spin" />
+                                    ) : (
+                                        <ArrowUp className="size-4" />
+                                    )}
                                 </Button>
                             </PromptInputAction>
                         )}
